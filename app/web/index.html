@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sprechstunde</title>
+  <meta name="description" content="Entraîne-toi à l'oral de l'examen d'allemand (A1 à B2) avec un tuteur IA qui suit tes progrès.">
+  <meta name="theme-color" content="#0E6E63">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Noto+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- Setup: choose level, explanation language, scenario -->
+    <main id="view-setup" class="view">
+      <header class="masthead">
+        <div class="topline">
+          <h1 class="wordmark">Sprechstunde</h1>
+          <button id="account-btn" class="text-btn" type="button">Se connecter</button>
+        </div>
+        <p class="lede">Entraîne-toi à l'oral de l'examen d'allemand, de l'A1 au B2. Tu parles, le tuteur répond et corrige chaque phrase, et ton coach suit tes progrès jour après jour.</p>
+      </header>
+
+      <p id="demo-banner" class="notice" hidden>
+        Mode démo : le tuteur suit un script. Ajoute ta clé <code>GROQ_API_KEY</code> dans <code>.env</code> pour parler avec la vraie IA.
+      </p>
+
+      <section id="journey" class="card journey" aria-labelledby="journey-title" hidden></section>
+
+      <section id="dictionary" class="card dict" aria-labelledby="dict-title">
+        <h2 id="dict-title" class="card-title">Dictionnaire rapide</h2>
+        <p class="hint dict-hint">En allemand, français, arabe ou anglais : écris ou dis un mot ou une phrase.</p>
+        <form id="dict-form" class="dict-form" autocomplete="off">
+          <label for="dict-input" class="visually-hidden">Mot ou phrase à traduire</label>
+          <input id="dict-input" type="search" dir="auto" maxlength="120" placeholder="Un mot ou une phrase…">
+          <button type="submit" class="send-btn" aria-label="Chercher">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" id="dict-mic" class="send-btn dict-mic" aria-pressed="false" aria-label="Dire le mot">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </form>
+        <p id="dict-status" class="status" role="status"></p>
+        <div id="dict-result" class="dict-result" aria-live="polite"></div>
+      </section>
+
+      <section class="controls" aria-label="Réglages">
+        <fieldset class="segmented" id="level-picker">
+          <legend>Niveau des situations <span id="level-hint" class="legend-hint"></span></legend>
+        </fieldset>
+        <fieldset class="segmented" id="lang-picker">
+          <legend>Explications en</legend>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="scenarios-title">
+        <h2 id="scenarios-title" class="section-title">Choisis une situation</h2>
+        <ul id="scenario-list" class="scenario-list"></ul>
+      </section>
+
+      <section id="history" aria-labelledby="history-title" hidden>
+        <h2 id="history-title" class="section-title">Reprendre</h2>
+        <ul id="history-list" class="history-list"></ul>
+      </section>
+    </main>
+
+    <!-- Conversation -->
+    <main id="view-chat" class="view" hidden>
+      <header class="chat-bar">
+        <button class="icon-btn" id="back-btn" type="button" aria-label="Retour aux situations">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="chat-title">
+          <h1 id="chat-title"></h1>
+          <p id="chat-meta"></p>
+        </div>
+        <button class="text-btn" id="finish-btn" type="button">Voir mon bilan</button>
+      </header>
+
+      <ol id="messages" class="messages" aria-live="polite"></ol>
+
+      <section id="summary" class="summary" hidden aria-labelledby="summary-title"></section>
+
+      <footer class="dock" id="dock">
+        <p id="status" class="status" role="status"></p>
+        <form id="text-form" class="text-form" autocomplete="off">
+          <label for="text-input" class="visually-hidden">Écris ta réponse en allemand</label>
+          <input id="text-input" type="text" lang="de" spellcheck="false" placeholder="Écris en allemand…" maxlength="600">
+          <button type="submit" class="send-btn" aria-label="Envoyer">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </form>
+        <button id="mic-btn" class="mic" type="button" aria-pressed="false" aria-label="Appuie pour parler">
+          <span class="mic-ring" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </footer>
+    </main>
+
+    <!-- Account, profile, dossier (context files), review: rendered by the page modules -->
+    <main id="view-page" class="view" hidden>
+      <header class="chat-bar">
+        <button class="icon-btn" id="page-back" type="button" aria-label="Retour à l'accueil">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="chat-title">
+          <h1 id="page-title"></h1>
+          <p id="page-meta"></p>
+        </div>
+      </header>
+      <div id="page-body" class="page-body"></div>
+    </main>
+  </div>
+
+  <template id="tpl-tutor">
+    <li class="msg msg-tutor">
+      <p class="msg-text" lang="de"></p>
+      <div class="msg-actions">
+        <button type="button" class="chip play">Réécouter</button>
+        <button type="button" class="chip translate" hidden>Traduction</button>
+      </div>
+      <p class="translation" dir="auto" hidden></p>
+      <ul class="vocab" hidden></ul>
+    </li>
+  </template>
+
+  <template id="tpl-learner">
+    <li class="msg msg-learner">
+      <p class="msg-text" lang="de"></p>
+      <p class="msg-source"></p>
+    </li>
+  </template>
+
+  <template id="tpl-correction">
+    <li class="correction">
+      <p class="corrected" lang="de"></p>
+      <ul class="errors"></ul>
+      <p class="better" hidden><span class="better-label">Plus naturel</span> <span lang="de" class="better-text"></span></p>
+    </li>
+  </template>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

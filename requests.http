@@ -1,0 +1,58 @@
+### Try the API from VS Code (REST Client extension). Run the server first.
+@base = http://localhost:8000
+@learner = 3f1c2b7e-0000-4000-8000-000000000001
+
+GET {{base}}/readyz
+
+###
+GET {{base}}/api/scenarios?level=A2
+
+###
+# @name start
+POST {{base}}/api/sessions
+Content-Type: application/json
+X-Learner-Id: {{learner}}
+
+{ "scenario_id": "vorstellungsgespraech", "level": "A2", "explain_lang": "fr" }
+
+###
+@sid = {{start.response.body.id}}
+
+POST {{base}}/api/sessions/{{sid}}/turns
+X-Learner-Id: {{learner}}
+Idempotency-Key: demo-1
+Content-Type: application/x-www-form-urlencoded
+
+text=Guten Tag, ich heiße Housni und ich habe 24 Jahre alt. Ich möchte eine Ausbildung als Mechatroniker machen weil ich liebe Technik.
+
+###
+POST {{base}}/api/sessions/{{sid}}/finish
+X-Learner-Id: {{learner}}
+
+### Profile: what the coach adapts to
+PUT {{base}}/api/profile
+Content-Type: application/json
+X-Learner-Id: {{learner}}
+
+{ "target_level": "B1", "target_exam": "goethe", "exam_date": "2027-03-15",
+  "ausbildung_field": "Mechatroniker", "interests": "Technik, Fußball",
+  "explain_lang": "fr", "weekly_goal_min": 150 }
+
+### Journey: level, readiness, next evaluation (also triggers it when due)
+GET {{base}}/api/journey?tz_offset=-60
+X-Learner-Id: {{learner}}
+
+### The context files the coach uses ("Mon dossier")
+GET {{base}}/api/context?tz_offset=-60
+X-Learner-Id: {{learner}}
+
+### Quick dictionary (German, French, Arabic or English)
+POST {{base}}/api/dictionary
+X-Learner-Id: {{learner}}
+Content-Type: application/x-www-form-urlencoded
+
+query=la formation professionnelle
+
+### Review cards due today
+GET {{base}}/api/review
+X-Learner-Id: {{learner}}

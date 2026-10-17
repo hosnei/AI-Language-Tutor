@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    image: sprechstunde:latest
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - sprechstunde-data:/data   # SQLite database + TTS audio cache survive restarts
+    restart: unless-stopped
+
+volumes:
+  sprechstunde-data:

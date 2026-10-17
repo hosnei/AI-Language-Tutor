@@ -1,0 +1,6 @@
+# Scripts, Dockerfile and YAML run on Linux: keep LF line endings even on Windows checkouts.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.mp3 binary
+*.webm binary

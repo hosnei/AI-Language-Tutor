@@ -1,0 +1,60 @@
+name: Deploy to the VM
+description: >
+  Copy the deploy files to the VM, log the VM in to GHCR with this job's short-lived
+  token, and switch one service to an image tag (deploy/deploy.sh does the health check
+  and the rollback). The VM never stores a long-lived GitHub token.
+
+inputs:
+  service:
+    description: "app (production) or staging"
+    required: true
+  tag:
+    description: Image tag to run, e.g. sha-abc1234 or v0.3.0
+    required: true
+  host:
+    required: true
+  user:
+    required: true
+  ssh-key:
+    description: Private key whose public half is in the deploy user's authorized_keys
+    required: true
+  known-hosts:
+    description: Output of `ssh-keyscan <host>`, so the VM's identity is checked
+    required: true
+  registry-token:
+    description: Token allowed to read the image (the job's GITHUB_TOKEN)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SERVICE: ${{ inputs.service }}
+        TAG: ${{ inputs.tag }}
+        HOST: ${{ inputs.host }}
+        DEPLOY_USER: ${{ inputs.user }}
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        REGISTRY_TOKEN: ${{ inputs.registry-token }}
+        ACTOR: ${{ github.actor }}
+      run: |
+        # Both end up in a remote command line: accept plain names only.
+        [[ "$SERVICE" =~ ^(app|staging)$ ]] || { echo "::error::bad service '$SERVICE'"; exit 1; }
+        [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || { echo "::error::bad tag '$TAG'"; exit 1; }
+
+        install -m 700 -d ~/.ssh
+        printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+        chmod 600 ~/.ssh/deploy_key
+        printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+        target="$DEPLOY_USER@$HOST"
+        opts=(-i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20)
+
+        scp "${opts[@]}" deploy/compose.yml deploy/deploy.sh "$target:/opt/sprechstunde/"
+        scp "${opts[@]}" deploy/Caddyfile "$target:/opt/sprechstunde/caddy/Caddyfile"
+
+        printf '%s' "$REGISTRY_TOKEN" |
+          ssh "${opts[@]}" "$target" "docker login ghcr.io -u '$ACTOR' --password-stdin >/dev/null"
+        trap 'ssh "${opts[@]}" "$target" "docker logout ghcr.io >/dev/null" || true; rm -f ~/.ssh/deploy_key' EXIT
+
+        ssh "${opts[@]}" "$target" "bash /opt/sprechstunde/deploy.sh '$SERVICE' '$TAG'"

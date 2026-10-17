@@ -1,0 +1,61 @@
+# The stack on the VM, in /opt/sprechstunde (copied there on every deploy).
+# Values like ${PROD_TAG} come from /opt/sprechstunde/.env (see stack.env.example);
+# deploy.sh rewrites the two *_TAG lines. The app containers publish no port: only Caddy
+# can reach them, which is why trusting X-Forwarded-For from anyone (*) is safe here.
+name: sprechstunde
+
+x-app: &app
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PROD_DOMAIN: ${PROD_DOMAIN:?set PROD_DOMAIN in .env}
+      STAGING_DOMAIN: ${STAGING_DOMAIN:?set STAGING_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      STAGING_USER: ${STAGING_USER:?set STAGING_USER in .env}
+      STAGING_PASSWORD_HASH: ${STAGING_PASSWORD_HASH:?set STAGING_PASSWORD_HASH in .env}
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data # certificates
+      - caddy-config:/config
+    logging: *logging
+
+  app: # production
+    <<: *app
+    image: ${IMAGE:?set IMAGE in .env}:${PROD_TAG:-main}
+    env_file: prod.env
+    environment:
+      APP_ENV: prod # Secure login cookie
+      APP_VERSION: ${PROD_TAG:-main}
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - prod-data:/data # SQLite database, backups, TTS cache
+
+  staging:
+    <<: *app
+    image: ${IMAGE:?set IMAGE in .env}:${STAGING_TAG:-main}
+    env_file: staging.env
+    environment:
+      APP_ENV: prod
+      APP_VERSION: ${STAGING_TAG:-main}
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - staging-data:/data
+
+volumes:
+  caddy-data:
+  caddy-config:
+  prod-data:
+  staging-data:

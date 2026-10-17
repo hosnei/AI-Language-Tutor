@@ -1,0 +1,93 @@
+name: Release
+
+# Production deploys, two ways:
+# - push a version tag on a commit of main that passed CI:
+#     git tag v0.3.0 && git push origin v0.3.0
+#   the image CI built for that commit (sha-xxxxxxx) is retagged v0.3.0, never rebuilt,
+#   so production runs exactly what ran on staging;
+# - "Run workflow" with an existing image tag, to redeploy or roll back (e.g. v0.2.0).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to put in production (e.g. v0.2.0 to roll back)
+        required: true
+
+permissions:
+  contents: write # GitHub release
+  packages: write # retag the image
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: vars
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "source=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: The tagged commit must be on main
+        if: github.event_name == 'push'
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not on main. Tag a commit of main."; exit 1; }
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Wait for the commit's image (CI on main must have passed)
+        if: github.event_name == 'push'
+        env:
+          SOURCE: ${{ steps.vars.outputs.image }}:${{ steps.vars.outputs.source }}
+        run: |
+          for _ in $(seq 1 40); do
+            docker buildx imagetools inspect "$SOURCE" >/dev/null 2>&1 && exit 0
+            echo "waiting for $SOURCE (CI still running?)"; sleep 30
+          done
+          echo "::error::$SOURCE not found: did CI pass on main for this commit?"; exit 1
+
+      - name: Promote the image (no rebuild)
+        if: github.event_name == 'push'
+        env:
+          IMAGE: ${{ steps.vars.outputs.image }}
+          SOURCE: ${{ steps.vars.outputs.source }}
+          TAG: ${{ steps.vars.outputs.tag }}
+        run: docker buildx imagetools create -t "$IMAGE:$TAG" -t "$IMAGE:latest" "$IMAGE:$SOURCE"
+
+      - uses: ./.github/actions/deploy
+        with:
+          service: app
+          tag: ${{ steps.vars.outputs.tag }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          user: ${{ secrets.DEPLOY_USER }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: GitHub release notes
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.vars.outputs.tag }}
+        run: gh release create "$TAG" --generate-notes --verify-tag
