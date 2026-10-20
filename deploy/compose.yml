@@ -14,7 +14,7 @@ x-app: &app
 
 services:
   caddy:
-    image: caddy:2.10
+    image: caddy:2.11
     restart: unless-stopped
     ports:
       - "80:80"
