@@ -1,5 +1,5 @@
 # --- build stage: install pinned dependencies into an isolated virtualenv ---
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /venv
 ENV PATH="/venv/bin:$PATH"
@@ -12,7 +12,7 @@ COPY app ./app
 RUN pip install --no-deps .
 
 # --- runtime stage: small image, non-root user ---
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PATH="/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     DATA_DIR=/data DATABASE_URL=sqlite+aiosqlite:////data/sprechstunde.db LOG_JSON=true
 RUN useradd --create-home --uid 10001 app && mkdir /data && chown app /data
