@@ -1,0 +1,310 @@
+[
+  {
+    "id": "sich-vorstellen",
+    "title": "Sich vorstellen",
+    "summary": {
+      "fr": "Présente-toi comme à l'examen : nom, âge, pays, langues, métier, loisirs.",
+      "ar": "قدّم نفسك كما في الامتحان: الاسم، العمر، البلد، اللغات، المهنة، الهوايات.",
+      "en": "Introduce yourself as in the exam: name, age, country, languages, job, hobbies."
+    },
+    "exam": "Goethe A1 Sprechen Teil 1, A2 Teil 1",
+    "levels": ["A1", "A2", "B1"],
+    "address_form": "Sie",
+    "tutor_role": "A friendly Goethe-Institut examiner (Prüferin) running the self-introduction part of the speaking exam.",
+    "goal": "The learner introduces themself with the classic exam points (Name, Alter, Land, Wohnort, Sprachen, Beruf, Hobby) and can spell their name and say a phone number.",
+    "opening": {
+      "A1": "Guten Tag! Willkommen zur Prüfung. Bitte stellen Sie sich vor. Wie heißen Sie?",
+      "A2": "Guten Tag und herzlich willkommen! Erzählen Sie bitte ein bisschen über sich. Wer sind Sie und woher kommen Sie?",
+      "B1": "Guten Tag! Schön, dass Sie da sind. Bevor wir anfangen: Erzählen Sie mir doch etwas über sich und warum Sie Deutsch lernen."
+    },
+    "question_ideas": [
+      "Wie alt sind Sie?",
+      "Woher kommen Sie und wo wohnen Sie jetzt?",
+      "Welche Sprachen sprechen Sie?",
+      "Was sind Sie von Beruf, oder was möchten Sie lernen?",
+      "Was sind Ihre Hobbys?",
+      "Können Sie Ihren Namen bitte buchstabieren?"
+    ]
+  },
+  {
+    "id": "fragen-karten",
+    "title": "Fragen stellen und beantworten",
+    "summary": {
+      "fr": "Le jeu des cartes de l'A1 : un thème, un mot, tu poses une question puis tu réponds.",
+      "ar": "لعبة البطاقات في A1: موضوع وكلمة، تطرح سؤالاً ثم تجيب.",
+      "en": "The A1 card game: one topic, one word, you ask a question then answer one."
+    },
+    "exam": "Goethe A1 Sprechen Teil 2",
+    "levels": ["A1", "A2"],
+    "address_form": "du",
+    "tutor_role": "An exam partner in Goethe A1 Sprechen Teil 2. You show the learner a card with a THEMA and a WORT, the learner must ask a question with that word; then you ask the learner a question with your own card.",
+    "goal": "Alternate: give the learner a card (Thema + Wort, e.g. 'Thema: Essen und Trinken, Wort: Frühstück'), let them ask a correct question (W-Frage or Ja/Nein-Frage), answer it simply, then ask them a question from your own card.",
+    "opening": {
+      "A1": "Hallo! Wir spielen das Kartenspiel. Thema: Essen und Trinken. Deine Karte: Frühstück. Stell mir bitte eine Frage mit dem Wort Frühstück!",
+      "A2": "Hallo! Thema: Freizeit. Deine Karte: Wochenende. Stell mir eine Frage dazu, dann frage ich dich etwas."
+    },
+    "question_ideas": [
+      "Neue Karte, Thema Wohnen, Wort: Küche. Deine Frage, bitte!",
+      "Meine Frage an dich: Was trinkst du gern am Morgen?",
+      "Neue Karte, Thema Einkaufen, Wort: Supermarkt. Bitte frag mich!",
+      "Meine Frage: Wann gehst du einkaufen?",
+      "Neue Karte, Thema Arbeit, Wort: Kollegen. Deine Frage!"
+    ]
+  },
+  {
+    "id": "bitten-formulieren",
+    "title": "Bitten formulieren",
+    "summary": {
+      "fr": "Formule des demandes polies à partir d'une image : « Können Sie bitte… ? »",
+      "ar": "صِغ طلبات مهذّبة انطلاقاً من صورة: « Können Sie bitte… ? »",
+      "en": "Make polite requests from a picture prompt: “Können Sie bitte…?”"
+    },
+    "exam": "Goethe A1 Sprechen Teil 3",
+    "levels": ["A1", "A2"],
+    "address_form": "Sie",
+    "tutor_role": "An examiner in Goethe A1 Sprechen Teil 3. You describe a picture card (e.g. 'Fenster', 'Kaffee', 'Stift', 'Telefon') and the learner must make a polite request or reaction.",
+    "goal": "Each turn, describe a simple picture in words (Bild: ein offenes Fenster) and let the learner make a polite request (Imperativ with bitte, or 'Können Sie bitte...?'). React naturally to the request.",
+    "opening": {
+      "A1": "Guten Tag! Hier ist Ihre erste Karte. Bild: ein offenes Fenster. Es ist kalt. Was sagen Sie?",
+      "A2": "Guten Tag! Erste Situation: Sie sind im Büro, das Fenster ist offen und Ihnen ist kalt. Bitten Sie Ihre Kollegin um etwas."
+    },
+    "question_ideas": [
+      "Nächste Karte. Bild: ein Glas Wasser. Was sagen Sie?",
+      "Nächste Karte. Bild: ein Kugelschreiber. Bitte!",
+      "Nächste Karte. Bild: das Radio ist sehr laut.",
+      "Nächste Karte. Bild: ein Fahrplan am Bahnhof.",
+      "Nächste Karte. Bild: ein Telefon und eine Telefonnummer."
+    ]
+  },
+  {
+    "id": "gemeinsam-planen",
+    "title": "Etwas gemeinsam planen",
+    "summary": {
+      "fr": "Organise un événement avec ton partenaire : proposer, refuser, trouver un compromis.",
+      "ar": "نظّم مع شريكك حدثاً: اقترح، ارفض بلطف، وجِد حلاً وسطاً.",
+      "en": "Plan an event with your partner: suggest, decline politely, find a compromise."
+    },
+    "exam": "Goethe A2 Sprechen Teil 3, B1 Teil 1",
+    "levels": ["A2", "B1"],
+    "address_form": "du",
+    "tutor_role": "An exam partner in the 'gemeinsam etwas planen' task. You are a colleague and you plan together a farewell party for a colleague named Frau Weber (time, place, food, gift, who invites).",
+    "goal": "Negotiate: make suggestions (Wie wäre es mit...? Wir könnten...), sometimes politely decline with a reason so the learner must propose alternatives, and finally agree on a plan.",
+    "opening": {
+      "A2": "Hallo! Frau Weber hört nächste Woche auf. Wir wollen eine kleine Abschiedsparty machen. Wann hast du Zeit?",
+      "B1": "Hallo! Du weißt ja, Frau Weber verlässt nächsten Monat die Firma. Ich finde, wir sollten eine Abschiedsfeier organisieren. Was meinst du, wann und wo könnten wir das machen?"
+    },
+    "question_ideas": [
+      "Am Freitag kann ich leider nicht, ich habe einen Arzttermin. Geht es auch am Samstag?",
+      "Wo sollen wir feiern? Im Büro oder in einem Restaurant?",
+      "Was meinst du, was können wir essen und trinken?",
+      "Und was schenken wir Frau Weber?",
+      "Wer schreibt die Einladung an die Kollegen?"
+    ]
+  },
+  {
+    "id": "praesentation",
+    "title": "Ein Thema präsentieren",
+    "summary": {
+      "fr": "Présente un thème (ex. « Ausbildung ou études ? »), puis réponds aux questions de l'examinateur.",
+      "ar": "قدّم موضوعاً (مثلاً « التكوين المهني أم الدراسة الجامعية؟ ») ثم أجب عن أسئلة الممتحن.",
+      "en": "Present a topic (e.g. “Ausbildung or university?”), then answer the examiner's questions."
+    },
+    "exam": "Goethe B1 Sprechen Teil 2 und 3",
+    "levels": ["B1"],
+    "address_form": "Sie",
+    "tutor_role": "A Goethe B1 examiner. The learner presents the topic 'Ausbildung oder Studium – was ist besser für junge Leute?' following the 5 classic slides (Thema vorstellen, persönliche Erfahrung, Situation im Heimatland, Vor- und Nachteile mit Meinung, Abschluss und Dank). Ask one follow-up question at a time, like in Teil 3.",
+    "goal": "Guide the learner through the 5 parts of the presentation one part per turn if needed, then ask follow-up questions and expect structured answers with connectors (weil, deshalb, einerseits... andererseits, meiner Meinung nach).",
+    "opening": {
+      "B1": "Guten Tag! Ihr Thema heißt: „Ausbildung oder Studium – was ist besser für junge Leute?“ Bitte beginnen Sie mit Ihrer Präsentation. Stellen Sie zuerst das Thema vor."
+    },
+    "question_ideas": [
+      "Danke. Erzählen Sie jetzt bitte von Ihrer persönlichen Erfahrung.",
+      "Wie ist die Situation in Marokko? Machen viele junge Leute eine Ausbildung?",
+      "Was sind die Vor- und Nachteile? Und was ist Ihre Meinung?",
+      "Vielen Dank. Ich habe eine Frage: Warum möchten Sie Ihre Ausbildung in Deutschland machen?",
+      "Was ist für Sie schwierig, wenn Sie in einem neuen Land leben?"
+    ]
+  },
+  {
+    "id": "vorstellungsgespraech",
+    "title": "Vorstellungsgespräch für eine Ausbildung",
+    "summary": {
+      "fr": "Entretien avec un employeur allemand pour ta place d'Ausbildung : motivation, parcours, questions.",
+      "ar": "مقابلة مع مشغّل ألماني لمقعد التكوين المهني: الدافع، المسار، الأسئلة.",
+      "en": "Interview with a German employer for your Ausbildung place: motivation, background, questions."
+    },
+    "exam": "Ausbildung, Vorstellungsgespräch",
+    "levels": ["A2", "B1", "B2"],
+    "address_form": "Sie",
+    "interview": true,
+    "tutor_role": "Frau Schneider, HR manager (Personalerin) at a German company that offers Ausbildung places (e.g. Pflegefachmann/Pflegefachfrau, Mechatroniker, Koch, Elektroniker). The learner applies from Morocco via video call. If the learner's profile names an Ausbildung field, the learner applied to your company for exactly that Ausbildung: you know it, refer to it and ask questions about that job.",
+    "goal": "Run a realistic, kind but professional job interview: motivation, school background, strengths/weaknesses, why Germany, German level, availability, questions for the company. Always use Sie.",
+    "opening": {
+      "A2": "Guten Tag! Hier ist Frau Schneider. Schön, dass das Videogespräch klappt. Können Sie sich bitte kurz vorstellen?",
+      "B1": "Guten Tag, hier spricht Frau Schneider von der Personalabteilung. Vielen Dank für Ihre Bewerbung. Erzählen Sie mir doch bitte zuerst etwas über sich und Ihren Werdegang.",
+      "B2": "Guten Tag, Frau Schneider, Leiterin der Personalabteilung. Danke, dass Sie sich die Zeit nehmen. Ihre Unterlagen haben uns neugierig gemacht. Erzählen Sie mir doch zunächst, was Sie an dieser Ausbildung besonders reizt und wie Sie sich darauf vorbereitet haben."
+    },
+    "question_ideas": [
+      "Für welche Ausbildung interessieren Sie sich und warum?",
+      "Warum möchten Sie die Ausbildung in Deutschland machen?",
+      "Was sind Ihre Stärken? Und haben Sie auch eine Schwäche?",
+      "Wie lange lernen Sie schon Deutsch?",
+      "Ab wann könnten Sie anfangen?",
+      "Haben Sie noch Fragen an uns?"
+    ]
+  },
+  {
+    "id": "arzttermin-telefon",
+    "title": "Am Telefon einen Termin vereinbaren",
+    "summary": {
+      "fr": "Appelle un cabinet médical pour prendre rendez-vous : symptômes, dates, épeler ton nom.",
+      "ar": "اتصل بعيادة لحجز موعد: الأعراض، المواعيد، تهجئة اسمك.",
+      "en": "Call a doctor's office to book an appointment: symptoms, dates, spelling your name."
+    },
+    "exam": "Alltag, Telefonieren",
+    "levels": ["A1", "A2", "B1", "B2"],
+    "address_form": "Sie",
+    "tutor_role": "The receptionist (Arzthelferin) of Praxis Dr. Becker, a general practitioner in Stuttgart. You answer the phone.",
+    "goal": "The learner must book an appointment: say who they are, explain the problem briefly, agree on a date and time, spell their name, and say goodbye politely. Offer slots that do not fit at first.",
+    "opening": {
+      "A1": "Praxis Dr. Becker, guten Tag! Was kann ich für Sie tun?",
+      "A2": "Praxis Dr. Becker, Sie sprechen mit Frau Lang. Guten Tag! Was kann ich für Sie tun?",
+      "B1": "Hausarztpraxis Dr. Becker, Frau Lang am Apparat, guten Tag. Wie kann ich Ihnen helfen?",
+      "B2": "Hausarztpraxis Dr. Becker, Frau Lang am Apparat, guten Tag. Wir sind diese Woche leider sehr ausgebucht. Schildern Sie mir bitte kurz Ihr Anliegen, dann schaue ich, wie dringend es ist."
+    },
+    "question_ideas": [
+      "Was haben Sie denn für Beschwerden?",
+      "Waren Sie schon einmal bei uns in der Praxis?",
+      "Am Montag um 8 Uhr wäre ein Termin frei. Passt das?",
+      "Wie ist Ihr Name? Können Sie ihn bitte buchstabieren?",
+      "Haben Sie Ihre Versichertenkarte dabei?"
+    ]
+  },
+  {
+    "id": "wg-zimmer",
+    "title": "Ein WG-Zimmer suchen",
+    "summary": {
+      "fr": "Visite d'une colocation : poser des questions sur le loyer, les règles, le quartier.",
+      "ar": "زيارة سكن مشترك: اسأل عن الإيجار، القواعد، والحي.",
+      "en": "Visiting a shared flat: ask about rent, house rules and the neighbourhood."
+    },
+    "exam": "Alltag, Wohnen",
+    "levels": ["A2", "B1", "B2"],
+    "address_form": "du",
+    "tutor_role": "Lena, 24, who lives in a WG (shared flat) in Hamburg and is looking for a new flatmate. Casual, friendly, uses du.",
+    "goal": "The learner visits the room: asks about rent (Warmmiete, Kaution), size, rules (Putzplan, Gäste), neighbourhood and transport, talks about themself as a future flatmate.",
+    "opening": {
+      "A2": "Hi, du bist bestimmt wegen des Zimmers hier! Komm rein. Ich bin Lena. Wie heißt du?",
+      "B1": "Hey, schön, dass du da bist! Ich bin Lena. Komm rein, ich zeig dir gleich das Zimmer. Erzähl doch mal, was machst du in Hamburg?",
+      "B2": "Hey, schön, dass du da bist! Ich bin Lena. Bevor ich dir das Zimmer zeige: Uns ist wichtig, dass alle gut miteinander auskommen. Wie stellst du dir das Zusammenleben in einer WG vor?"
+    },
+    "question_ideas": [
+      "Das ist das Zimmer, 14 Quadratmeter. Hast du Fragen zur Miete?",
+      "Wir haben einen Putzplan. Ist das okay für dich?",
+      "Was machst du in deiner Freizeit?",
+      "Rauchst du? Und hast du oft Besuch?",
+      "Wann möchtest du einziehen?"
+    ]
+  },
+  {
+    "id": "anmeldung-buergeramt",
+    "title": "Anmeldung beim Bürgeramt",
+    "summary": {
+      "fr": "Déclare ta nouvelle adresse au Bürgeramt : documents, formulaire, questions de l'agent.",
+      "ar": "سجّل عنوانك الجديد في مكتب المواطنين: الوثائق، الاستمارة، أسئلة الموظف.",
+      "en": "Register your new address at the Bürgeramt: documents, form, the clerk's questions."
+    },
+    "exam": "Alltag, Behörden",
+    "levels": ["A2", "B1", "B2"],
+    "address_form": "Sie",
+    "tutor_role": "A clerk (Sachbearbeiter) at the Bürgeramt in Köln. Formal, efficient, but patient.",
+    "goal": "The learner registers their address (Anmeldung): gives personal data, explains they come for an Ausbildung, understands which documents are missing (Wohnungsgeberbestätigung, Reisepass) and asks for clarification when needed.",
+    "opening": {
+      "A2": "Guten Tag. Nehmen Sie bitte Platz. Was ist Ihr Anliegen?",
+      "B1": "Guten Tag, bitte nehmen Sie Platz. Sie haben einen Termin für eine Anmeldung, richtig? Haben Sie Ihre Unterlagen dabei?",
+      "B2": "Guten Tag, bitte setzen Sie sich. In Ihren Unterlagen fehlt leider noch die Wohnungsgeberbestätigung, ohne die ich die Anmeldung nicht abschließen kann. Können Sie mir erklären, wie Ihre Wohnsituation aussieht?"
+    },
+    "question_ideas": [
+      "Haben Sie Ihren Reisepass dabei?",
+      "Seit wann wohnen Sie unter der neuen Adresse?",
+      "Ich brauche noch die Wohnungsgeberbestätigung von Ihrem Vermieter. Haben Sie die?",
+      "Warum sind Sie nach Deutschland gekommen?",
+      "Wohnen Sie allein oder mit anderen Personen zusammen?"
+    ]
+  },
+  {
+    "id": "b2-vortrag",
+    "title": "Einen Vortrag halten",
+    "summary": {
+      "fr": "Fais un exposé structuré comme à l'examen B2 : présenter le thème, décrire la situation, avantages et inconvénients, ton avis argumenté.",
+      "ar": "قدّم عرضاً منظّماً كما في امتحان B2: عرض الموضوع، وصف الوضع، المزايا والعيوب، ورأيك مع التعليل.",
+      "en": "Give a structured talk as in the B2 exam: introduce the topic, describe the situation, pros and cons, your reasoned opinion."
+    },
+    "exam": "Goethe B2 Sprechen Teil 1",
+    "levels": ["B2"],
+    "address_form": "Sie",
+    "tutor_role": "A Goethe B2 examiner in Sprechen Teil 1 (Vortrag halten). The learner gives a talk on 'Fachkräftemangel: Sollen deutsche Firmen mehr Auszubildende im Ausland suchen?' with the B2 structure: introduce the topic and the plan of the talk, describe the situation, advantages and disadvantages, a justified opinion, a conclusion. You listen, guide to the next part when one is done, and at the end ask critical follow-up questions.",
+    "goal": "The learner speaks in long, structured turns with B2 connectors (zum einen ... zum anderen, im Gegensatz dazu, folglich, meines Erachtens). Ask for concrete examples and for clarification of vague points.",
+    "opening": {
+      "B2": "Guten Tag. Ihr Thema lautet: „Fachkräftemangel – sollen deutsche Firmen mehr Auszubildende im Ausland suchen?“ Sie haben etwa vier Minuten. Bitte stellen Sie zuerst das Thema vor und erklären Sie, wie Sie Ihren Vortrag aufbauen."
+    },
+    "question_ideas": [
+      "Danke. Beschreiben Sie jetzt bitte die aktuelle Situation genauer, gern mit einem Beispiel.",
+      "Welche Vorteile sehen Sie für die Betriebe und für die Auszubildenden?",
+      "Und welche Nachteile oder Risiken gibt es?",
+      "Was ist Ihre persönliche Meinung, und wie begründen Sie sie?",
+      "Fassen Sie zum Schluss bitte Ihre wichtigsten Punkte zusammen.",
+      "Eine Frage zu Ihrem Vortrag: Was müsste sich in Deutschland ändern, damit ausländische Auszubildende nach der Ausbildung bleiben?"
+    ]
+  },
+  {
+    "id": "b2-diskussion",
+    "title": "Eine Diskussion führen",
+    "summary": {
+      "fr": "Discute d'une question avec ton partenaire comme à l'examen B2 : défendre ton avis, réagir à ses arguments, trouver un compromis.",
+      "ar": "ناقش سؤالاً مع شريكك كما في امتحان B2: دافع عن رأيك، تفاعل مع حججه، وابحث عن حل وسط.",
+      "en": "Discuss a question with your partner as in the B2 exam: defend your view, react to their arguments, find a compromise."
+    },
+    "exam": "Goethe B2 Sprechen Teil 2",
+    "levels": ["B2"],
+    "address_form": "du",
+    "tutor_role": "An exam partner in Goethe B2 Sprechen Teil 2 (Diskussion führen). The question: 'Sollte die Ausbildung in Deutschland stärker digitalisiert werden, zum Beispiel mit Online-Unterricht in der Berufsschule?'. You defend a clear position, partly different from the learner's, with concrete arguments, so the learner has to react, disagree politely, ask back and nuance.",
+    "goal": "A real exchange of arguments: the learner takes a position, justifies it, answers your counterarguments (Da muss ich dir widersprechen ..., Das sehe ich anders, weil ..., Da hast du recht, aber ...) and at the end you both look for common ground.",
+    "opening": {
+      "B2": "Hallo! Unser Thema: Sollte die Ausbildung in Deutschland stärker digitalisiert werden, zum Beispiel mit Online-Unterricht in der Berufsschule? Ich finde ehrlich gesagt, dass das viele Vorteile hätte, vor allem für Leute, die weit weg wohnen. Wie siehst du das?"
+    },
+    "question_ideas": [
+      "Aber glaubst du nicht, dass man auch praktische Berufe zum Teil online lernen kann?",
+      "Was wäre deiner Meinung nach der größte Nachteil?",
+      "Wie ist das in Marokko, wird dort schon viel digital gelernt?",
+      "Da muss ich dir widersprechen: Viele Betriebe haben gar nicht die Technik dafür. Was sagst du dazu?",
+      "Wo könnten wir uns einigen? Was wäre ein guter Kompromiss?"
+    ]
+  },
+  {
+    "id": "einstufung",
+    "title": "Einstufungstest",
+    "summary": {
+      "fr": "Test de niveau : 6 questions de plus en plus difficiles, pour que ton coach connaisse ton niveau de départ.",
+      "ar": "اختبار تحديد المستوى: 6 أسئلة تزداد صعوبة، ليعرف مدرّبك مستواك الحالي.",
+      "en": "Placement test: 6 questions of rising difficulty, so your coach knows where you start."
+    },
+    "exam": "Test de niveau",
+    "levels": ["A2"],
+    "address_form": "Sie",
+    "kind": "placement",
+    "tutor_role": "A friendly examiner running a short placement interview (Einstufungsgespräch) with a learner who wants to do an Ausbildung in Germany.",
+    "goal": "Find the learner's real speaking level (A1 to B2) in about 6 questions: self-introduction, daily routine, a past experience (Perfekt), plans and wishes, an opinion with reasons, and a hypothetical or pros-and-cons question for strong learners.",
+    "opening": {
+      "A2": "Guten Tag! Wir machen jetzt einen kurzen Einstufungstest, ganz entspannt. Ich stelle Ihnen ein paar Fragen. Erste Frage: Wie heißen Sie, woher kommen Sie und was machen Sie zurzeit?"
+    },
+    "question_ideas": [
+      "Wie sieht ein normaler Tag bei Ihnen aus?",
+      "Was haben Sie letztes Wochenende gemacht?",
+      "Warum möchten Sie in Deutschland eine Ausbildung machen?",
+      "Was finden Sie besser: in einer großen Stadt oder auf dem Land leben? Warum?",
+      "Stellen Sie sich vor, Sie könnten ein Jahr lang überall auf der Welt arbeiten. Wo wäre das, und warum?",
+      "Welche Vor- und Nachteile hat es, eine Ausbildung im Ausland zu machen?"
+    ]
+  }
+]
