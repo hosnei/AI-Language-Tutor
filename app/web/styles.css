@@ -406,6 +406,63 @@ code { font-size: 0.92em; background: var(--teal-wash); padding: 0 4px; border-r
 }
 .icon-chip:hover, .chip:hover { border-color: var(--teal); }
 
+/* ---------- Home: the learner's own situation, corrections entry ---------- */
+
+.custom { border-color: var(--teal); }
+.custom-hint { margin: -4px 0 12px; }
+.custom-form, .correction-form { display: grid; gap: 10px; }
+.custom-form textarea, .correction-input {
+  width: 100%; min-width: 0; padding: 12px 14px; resize: vertical;
+  font: inherit; color: inherit; line-height: 1.45;
+  border: 1.5px solid var(--line); border-radius: var(--radius-s); background: var(--paper);
+}
+.custom-form textarea:focus, .correction-input:focus { border-color: var(--teal); outline: none; }
+.custom-form button:disabled, .custom button:disabled, .correction-form button:disabled { opacity: 0.55; cursor: default; }
+.custom-base {
+  margin: 0 0 10px; padding: 6px 10px; border-radius: var(--radius-s);
+  background: var(--teal-wash); font-size: var(--step--1);
+}
+#custom-status { margin: 8px 0 0; }
+.proposal {
+  margin: 12px 0 0; padding: 14px 16px;
+  border-left: 4px solid var(--saffron); background: var(--paper);
+  border-radius: 4px var(--radius-s) var(--radius-s) 4px;
+}
+.proposal-label { margin: 0; font-size: var(--step--1); color: var(--ink-soft); font-weight: 700; }
+.proposal h3 { margin: 4px 0 6px; font-family: var(--font-display); font-size: var(--step-1); }
+.proposal > p { margin: 0 0 12px; }
+.revise-form { margin-top: 12px; }
+.custom-saved { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.saved-title { margin: 0 0 6px; font-size: var(--step-0); }
+.saved-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.saved-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.saved-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 16em; }
+.saved-text .hint { margin: 0; }
+
+.scenario-item { display: grid; gap: 2px; }
+.scenario-item .scenario { width: 100%; }
+.personalise { justify-self: end; font-size: var(--step--1); }
+
+.notes-card .card-head { align-items: center; flex-wrap: wrap; }
+.notes-card .card-title { margin: 0; }
+
+/* ---------- Corrections page ---------- */
+
+.correction-form .hint.over { color: var(--brick); font-weight: 700; }
+.correction-out { margin: 16px 0 0; }
+.correction-card h3 { font-size: var(--step-0); margin: 18px 0 6px; }
+.correction-card .original { margin: 0; color: var(--ink-soft); }
+.correction-card .corrected, .correction-card .better-text { margin: 0 0 8px; font-size: var(--step-1); line-height: 1.45; }
+.correction-card .errors li { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.correction-card .errors li:last-child { border-bottom: 0; }
+.correction-card ul:not(.errors):not(.word-list) { margin: 0; padding-inline-start: 1.2em; }
+.correction-card .coach-quote { margin-top: 12px; }
+.review-chip { justify-self: start; margin-top: 4px; }
+.notes-list li { align-items: center; }
+.notes-list li > span:first-child { flex: 1 1 100%; }
+.notes-list .when { margin-inline-start: 0; }
+.notes-list .actions { margin-inline-start: auto; }
+
 /* ---------- Pages: account, profile, dossier, review ---------- */
 
 #view-page { padding-bottom: 48px; }

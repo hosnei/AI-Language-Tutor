@@ -60,6 +60,16 @@ class Settings(BaseSettings):
     dictionary_rate_per_minute: int = 30
     auth_rate_per_minute: int = 10
 
+    # Situations described by the learner: propose, revise and the first start each cost
+    # one LLM call, so they get their own (small) budget.
+    max_description_chars: int = 600
+    scenario_rate_per_minute: int = 6
+
+    # Corrections: about 150 words, so one correction fits the free tier's output tokens.
+    correction_max_chars: int = 1000
+    correction_max_tokens: int = 1500
+    correction_rate_per_minute: int = 4
+
     # Accounts: the session cookie lives this long; it is marked Secure in prod (HTTPS).
     session_days: int = Field(default=30, ge=1, le=365)
 

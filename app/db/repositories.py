@@ -13,6 +13,8 @@ from sqlalchemy.orm import selectinload
 from app.core.errors import ConflictError, NotFoundError
 from app.db.tables import (
     AuthSessionRow,
+    CorrectionRow,
+    CustomScenarioRow,
     DictionaryCacheRow,
     EvaluationRow,
     ProfileRow,
@@ -35,6 +37,7 @@ class SessionRepository:
         level: str,
         explain_lang: str,
         opening_text: str,
+        scenario_snapshot: dict | None = None,
     ) -> SessionRow:
         async with self._sf() as db, db.begin():
             row = SessionRow(
@@ -42,6 +45,7 @@ class SessionRepository:
                 scenario_id=scenario_id,
                 level=level,
                 explain_lang=explain_lang,
+                scenario=scenario_snapshot,
             )
             db.add(row)
             await db.flush()
@@ -285,14 +289,46 @@ class JourneyRepository:
             return [(sid, level, summary) for sid, level, summary in result.all()]
 
     async def learners_with_answers_since(self, since: datetime) -> list[str]:
+        """Learners with role-play answers or corrected texts after `since`."""
         async with self._sf() as db:
-            result = await db.scalars(
+            answered = await db.scalars(
                 select(SessionRow.learner_id)
                 .join(TurnRow, TurnRow.session_id == SessionRow.id)
                 .where(TurnRow.learner_text.is_not(None), TurnRow.created_at > since)
                 .distinct()
             )
-            return list(result)
+            wrote = await db.scalars(
+                select(CorrectionRow.learner_id).where(CorrectionRow.created_at > since).distinct()
+            )
+            return list(dict.fromkeys([*answered, *wrote]))
+
+    # Corrected texts ("Corrections et notes") are extra evidence for the evaluation.
+
+    async def corrections_since(
+        self, learner_id: str, since: datetime | None, limit: int = 200
+    ) -> list[CorrectionRow]:
+        """Corrections after `since`, oldest first (at most the `limit` most recent)."""
+        query = select(CorrectionRow).where(CorrectionRow.learner_id == learner_id)
+        if since is not None:
+            query = query.where(CorrectionRow.created_at > since)
+        async with self._sf() as db:
+            result = await db.scalars(query.order_by(CorrectionRow.created_at.desc()).limit(limit))
+            return list(reversed(list(result)))
+
+    async def pending_corrections(
+        self, learner_id: str, since: datetime | None
+    ) -> tuple[int, datetime | None]:
+        """How many corrections wait for evaluation, and when the oldest was made."""
+        async with self._sf() as db:
+            count, first = (
+                await db.execute(
+                    select(func.count(CorrectionRow.id), func.min(CorrectionRow.created_at)).where(
+                        CorrectionRow.learner_id == learner_id,
+                        *([CorrectionRow.created_at > since] if since is not None else []),
+                    )
+                )
+            ).one()
+        return int(count or 0), first
 
     async def latest_evaluation(self, learner_id: str) -> EvaluationRow | None:
         async with self._sf() as db:
@@ -429,3 +465,113 @@ class DictionaryRepository:
                     db.add(DictionaryCacheRow(key=key, query=query[:200], entry=entry))
             except IntegrityError:
                 pass  # the same lookup was cached concurrently: keep the first one
+
+
+class CustomScenarioRepository:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._sf = session_factory
+
+    async def create(self, row: CustomScenarioRow) -> CustomScenarioRow:
+        async with self._sf() as db, db.begin():
+            db.add(row)
+        return row
+
+    async def get(self, scenario_id: str, learner_id: str) -> CustomScenarioRow:
+        async with self._sf() as db:
+            row = await db.scalar(
+                select(CustomScenarioRow).where(
+                    CustomScenarioRow.id == scenario_id, CustomScenarioRow.learner_id == learner_id
+                )
+            )
+        if row is None:
+            # Same response whether it doesn't exist or belongs to someone else.
+            raise NotFoundError("Situation introuvable.")
+        return row
+
+    async def list_for_learner(self, learner_id: str, limit: int = 50) -> list[CustomScenarioRow]:
+        async with self._sf() as db:
+            result = await db.scalars(
+                select(CustomScenarioRow)
+                .where(CustomScenarioRow.learner_id == learner_id)
+                .order_by(
+                    func.coalesce(
+                        CustomScenarioRow.last_practiced_at, CustomScenarioRow.created_at
+                    ).desc()
+                )
+                .limit(limit)
+            )
+            return list(result)
+
+    async def save(self, row: CustomScenarioRow, **fields: Any) -> CustomScenarioRow:
+        """Write `fields` to the stored row and return it with them applied."""
+        async with self._sf() as db, db.begin():
+            stored = await db.get(CustomScenarioRow, row.id)
+            if stored is None:
+                raise NotFoundError("Situation introuvable.")
+            for name, value in fields.items():
+                setattr(stored, name, value)
+        return stored
+
+    async def delete(self, scenario_id: str, learner_id: str) -> None:
+        async with self._sf() as db, db.begin():
+            await db.execute(
+                delete(CustomScenarioRow).where(
+                    CustomScenarioRow.id == scenario_id, CustomScenarioRow.learner_id == learner_id
+                )
+            )
+
+
+class CorrectionRepository:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._sf = session_factory
+
+    async def add(self, row: CorrectionRow) -> CorrectionRow:
+        async with self._sf() as db:
+            try:
+                async with db.begin():
+                    db.add(row)
+            except IntegrityError:
+                # A retried request won the race: return the correction it stored.
+                if row.idempotency_key:
+                    existing = await self.find_by_key(row.learner_id, row.idempotency_key)
+                    if existing is not None:
+                        return existing
+                raise
+        return row
+
+    async def find_by_key(self, learner_id: str, key: str) -> CorrectionRow | None:
+        async with self._sf() as db:
+            return await db.scalar(
+                select(CorrectionRow).where(
+                    CorrectionRow.learner_id == learner_id, CorrectionRow.idempotency_key == key
+                )
+            )
+
+    async def get(self, correction_id: str, learner_id: str) -> CorrectionRow:
+        async with self._sf() as db:
+            row = await db.scalar(
+                select(CorrectionRow).where(
+                    CorrectionRow.id == correction_id, CorrectionRow.learner_id == learner_id
+                )
+            )
+        if row is None:
+            raise NotFoundError("Correction introuvable.")
+        return row
+
+    async def list_for_learner(self, learner_id: str, limit: int = 30) -> list[CorrectionRow]:
+        async with self._sf() as db:
+            result = await db.scalars(
+                select(CorrectionRow)
+                .where(CorrectionRow.learner_id == learner_id)
+                .order_by(CorrectionRow.created_at.desc())
+                .limit(limit)
+            )
+            return list(result)
+
+    async def delete(self, correction_id: str, learner_id: str) -> None:
+        async with self._sf() as db, db.begin():
+            await db.execute(
+                delete(CorrectionRow).where(
+                    CorrectionRow.id == correction_id, CorrectionRow.learner_id == learner_id
+                )
+            )

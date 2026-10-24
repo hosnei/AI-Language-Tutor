@@ -180,7 +180,7 @@ class ConversationService:
                 raise AppError("Write or say something first.")
         learner_text = learner_text[: self.settings.max_text_chars]
 
-        scenario = self.catalog.get(session.scenario_id)
+        scenario = self.catalog.resolve(session.scenario_id, session.scenario)
         history = await self.repo.recent_turns(session_id, self.settings.history_turns)
         learner = await self.profiles.prompt_context(session.learner_id) if self.profiles else None
         messages = [
@@ -275,7 +275,7 @@ class ConversationService:
         if not any(t.learner_text for t in turns):
             raise AppError("Answer at least once before asking for your debrief.")
 
-        scenario = self.catalog.get(session.scenario_id)
+        scenario = self.catalog.resolve(session.scenario_id, session.scenario)
         lines: list[str] = []
         for t in turns[-30:]:
             if t.learner_text:

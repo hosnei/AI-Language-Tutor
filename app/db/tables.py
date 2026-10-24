@@ -4,6 +4,7 @@ Constraints carry correctness guarantees instead of application code:
 - (session_id, idx) unique: two concurrent requests cannot create the same turn.
 - (session_id, idempotency_key) unique: a retried request never creates a duplicate.
 - (learner_id, kind, key) unique on review cards: a mistake seen again updates its card.
+- (learner_id, idempotency_key) unique on corrections: a retried request is not paid twice.
 
 Every schema change needs an Alembic migration in app/db/migrations/versions
 (`make migration m="..."`); tests/test_migrations.py fails when one is missing.
@@ -50,6 +51,10 @@ class SessionRow(Base):
     explain_lang: Mapped[str] = mapped_column(String(2))
     status: Mapped[str] = mapped_column(String(16), default="active")
     summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # The scenario this session ran, for situations described by the learner (null for
+    # catalogue scenarios). A snapshot: editing or deleting the custom scenario later
+    # never changes a past conversation.
+    scenario: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now
@@ -196,3 +201,58 @@ class DictionaryCacheRow(Base):
     query: Mapped[str] = mapped_column(String(200))
     entry: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# --- Custom scenarios and corrections ------------------------------------------------------
+
+
+class CustomScenarioRow(Base):
+    """A situation described by the learner, kept so it can be practised again.
+
+    `title` and `description` are what the learner confirmed. `spec` (the role-play
+    behind it, with the opening line) is generated on the first practice and reused
+    after; a revision clears it.
+    """
+
+    __tablename__ = "custom_scenarios"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    learner_id: Mapped[str] = mapped_column(String(36), index=True)
+    level: Mapped[str] = mapped_column(String(2))
+    explain_lang: Mapped[str] = mapped_column(String(2))
+    base_scenario_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    request: Mapped[str] = mapped_column(Text, default="")
+    instructions: Mapped[list] = mapped_column(JSON, default=list)
+    revisions: Mapped[int] = mapped_column(Integer, default=0)
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text)
+    spec: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    practice_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_practiced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    start_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )
+
+
+class CorrectionRow(Base):
+    """A text the learner typed or said for a full correction: one of their notes."""
+
+    __tablename__ = "corrections"
+    __table_args__ = (UniqueConstraint("learner_id", "idempotency_key", name="uq_correction_idem"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    learner_id: Mapped[str] = mapped_column(String(36), index=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    input_mode: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(Text)
+    result: Mapped[dict] = mapped_column(JSON)
+    speech: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    audio_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)

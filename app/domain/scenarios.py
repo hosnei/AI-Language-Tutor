@@ -1,6 +1,8 @@
 """Scenario catalogue, loaded once from `app/data/scenarios.json`.
 
 Scenarios are content, not code: adding an exam situation means editing JSON.
+Situations described by the learner are not in the catalogue: each session stores a
+snapshot of its scenario, and `resolve` prefers it.
 """
 
 from __future__ import annotations
@@ -36,6 +38,12 @@ class ScenarioCatalog:
             return self._by_id[scenario_id]
         except KeyError as exc:
             raise NotFoundError(f"Unknown scenario '{scenario_id}'.") from exc
+
+    def resolve(self, scenario_id: str, snapshot: dict | None) -> Scenario:
+        """The scenario a session runs: its own snapshot (custom scenarios) or the catalogue's."""
+        if snapshot:
+            return Scenario.model_validate(snapshot)
+        return self.get(scenario_id)
 
 
 @lru_cache

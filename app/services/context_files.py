@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 
 from app.core.clock import as_utc
 from app.db.tables import EvaluationRow, ProfileRow, TurnRow
-from app.domain.models import EXAM_NAMES, DailyEvaluation
+from app.domain.models import CUSTOM_EXAM, CUSTOM_PREFIX, EXAM_NAMES, DailyEvaluation
 from app.services import progress
 from app.services.prompts import CRITERIA_NAMES
 
@@ -290,6 +290,12 @@ def _history_file(history: list[EvaluationRow], target: str, tz: timezone) -> di
     return _file("historique.md", "Historique", history[-1].created_at, lines)
 
 
+def _title(titles: dict[str, str], scenario_id: str) -> str:
+    if scenario_id.startswith(CUSTOM_PREFIX):
+        return CUSTOM_EXAM  # a situation the learner described
+    return titles.get(scenario_id, scenario_id)
+
+
 def _pending_file(
     pending: list[tuple[TurnRow, str, str]],
     total: int,
@@ -316,7 +322,7 @@ def _pending_file(
         n_errors = len((fb.get("correction") or {}).get("errors") or [])
         label = f"{n_errors} correction(s)" if n_errors else "sans faute"
         lines.append(
-            f"- {_when(turn.created_at, tz)} · {titles.get(scenario_id, scenario_id)} ({level}) · "
+            f"- {_when(turn.created_at, tz)} · {_title(titles, scenario_id)} ({level}) · "
             f"{MODE_LABELS.get(turn.input_mode or 'text', '')} · « {turn.learner_text} » · {label}"
         )
     if total > len(pending):

@@ -11,6 +11,8 @@ from app.core.errors import AppError, AuthRequiredError, RateLimitedError
 from app.core.ratelimit import RateLimiter
 from app.services.auth import COOKIE_NAME, AuthService
 from app.services.conversation import ConversationService
+from app.services.corrections import CorrectionService
+from app.services.custom_scenarios import CustomScenarioService
 from app.services.dictionary import DictionaryService
 from app.services.evaluation import EvaluationService
 from app.services.journey import JourneyService
@@ -44,6 +46,14 @@ def get_dictionary(request: Request) -> DictionaryService:
 
 def get_reviews(request: Request) -> ReviewService:
     return request.app.state.reviews
+
+
+def get_custom_scenarios(request: Request) -> CustomScenarioService:
+    return request.app.state.custom_scenarios
+
+
+def get_corrections(request: Request) -> CorrectionService:
+    return request.app.state.corrections
 
 
 def parse_uuid(value: str | None) -> str | None:
@@ -98,6 +108,22 @@ async def rate_limit_dictionary(request: Request, learner: str) -> None:
         request.app.state.dictionary_limiter,
         f"dict:{learner}",
         "Trop de recherches d'affilée. Attends quelques secondes.",
+    )
+
+
+async def rate_limit_scenarios(request: Request, learner: str) -> None:
+    await _take(
+        request.app.state.scenario_limiter,
+        f"scen:{learner}",
+        "Trop de demandes d'affilée. Attends quelques secondes.",
+    )
+
+
+async def rate_limit_corrections(request: Request, learner: str) -> None:
+    await _take(
+        request.app.state.correction_limiter,
+        f"corr:{learner}",
+        "Une correction à la fois : attends quelques secondes avant la suivante.",
     )
 
 

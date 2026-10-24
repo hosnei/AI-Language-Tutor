@@ -1,20 +1,18 @@
 import { renderAccountPage, renderProfilePage } from "./account.js";
 import { api, setLearnerId } from "./api.js";
+import { renderCorrectionsPage, stopCorrections } from "./corrections.js";
 import { initDictionary, stopDictionary } from "./dictionary.js";
 import { renderDossierPage, renderJourney } from "./journey.js";
 import { Recorder } from "./recorder.js";
 import { renderReviewPage } from "./review.js";
-import { $, actionBtn, el, friendlyError, highlight, player, tpl } from "./ui.js";
+import { initCustomScenarios, personalise, refreshCustomScenarios, stopCustom } from "./scenario.js";
+import { $, actionBtn, el, errorItem, friendlyError, highlight, player, tpl } from "./ui.js";
 
 const PREFS_KEY = "sprechstunde.prefs";
 const TTS_RATE = { A1: 0.85, A2: 0.92, B1: 1, B2: 1.05 };
 const PLACEMENT_ID = "einstufung";
 const PLACEMENT_ANSWERS = 6;
-const ERROR_TYPES = {
-  grammar: "grammaire", word_order: "ordre des mots", vocabulary: "vocabulaire", verb: "verbe",
-  article: "article", case: "cas", preposition: "préposition", register: "Sie / du",
-  spelling: "orthographe",
-};
+const CUSTOM_PREFIX = "custom:";
 
 const state = {
   config: null,
@@ -35,6 +33,7 @@ const app = {
   state,
   go,
   startSession,
+  startCustom,
   refreshJourney,
   setLang(lang) {
     state.lang = lang;
@@ -76,6 +75,9 @@ function applyPracticeLevel(level) {
 
 const scenarioById = (id) => state.scenarios.find((s) => s.id === id);
 const isPlacement = (session) => session?.scenario_id === PLACEMENT_ID;
+// A situation the learner described: its id follows the prefix.
+const customId = (session) =>
+  session?.scenario_id?.startsWith(CUSTOM_PREFIX) ? session.scenario_id.slice(CUSTOM_PREFIX.length) : null;
 
 function setStatus(text, isError = false) {
   const s = $("#status");
@@ -91,6 +93,8 @@ function stopEverything() {
   player.stop();
   recorder.cancel();
   stopDictionary();
+  stopCustom();
+  stopCorrections();
   clearTimeout(journeyTimer);
 }
 
@@ -119,6 +123,7 @@ async function route() {
     "#/profil": ["Mon profil", "Pour que ton coach s'adapte à toi", (body) => renderProfilePage(body, app)],
     "#/dossier": ["Mon dossier", "Ce que ton coach sait de toi", (body) => renderDossierPage(body, app)],
     "#/reviser": ["Réviser", "Tes règles et tes mots", (body) => renderReviewPage(body, app)],
+    "#/corrections": ["Corrections et notes", "Ton texte, entièrement corrigé", (body) => renderCorrectionsPage(body, app)],
   };
   if (pages[hash]) await showPage(...pages[hash]);
   else showSetup();
@@ -170,7 +175,10 @@ function renderScenarios() {
         text: s.summary[state.lang] || s.summary.fr }),
       el("span", { class: "scenario-exam", text: s.exam }));
     btn.addEventListener("click", () => startSession(s.id));
-    list.append(el("li", {}, btn));
+    // Two sibling buttons: a button cannot contain another one.
+    const custom = actionBtn("Personnaliser", "link-btn personalise", () => personalise(s),
+      { "aria-label": `Personnaliser : ${s.title}` });
+    list.append(el("li", { class: "scenario-item" }, btn, custom));
   }
 }
 
@@ -228,6 +236,7 @@ function showSetup() {
   renderAccountButton();
   renderHistory();
   refreshJourney();
+  refreshCustomScenarios();
   window.scrollTo({ top: 0 });
 }
 
@@ -269,13 +278,7 @@ function renderCorrection(fb) {
   const c = fb.correction || {};
   if (c.has_errors && c.errors?.length) {
     $(".corrected", card).append(highlight(c.corrected || "", c.errors.map((e) => e.fix)));
-    for (const e of c.errors) {
-      $(".errors", card).append(el("li", {},
-        el("span", { class: "pair", lang: "de" },
-          el("del", { text: e.original }), document.createTextNode(" → "), el("mark", { text: e.fix })),
-        el("span", { class: "explain", dir: "auto", lang: state.session.explain_lang,
-          text: `${ERROR_TYPES[e.type] ? ERROR_TYPES[e.type] + " : " : ""}${e.explanation}` })));
-    }
+    for (const e of c.errors) $(".errors", card).append(errorItem(e, state.session.explain_lang));
   } else {
     card.classList.add("ok");
     $(".corrected", card).replaceWith(el("p", { class: "ok-line", text: "Phrase correcte, bravo !" }));
@@ -349,6 +352,26 @@ async function startSession(scenarioId, level = state.level) {
     speak(state.session.turns[0]);
   } catch (err) {
     alert(friendlyError(err));
+  } finally {
+    state.busy = false;
+  }
+}
+
+// A situation the learner described. The first practice writes its opening line (one
+// LLM call), so errors go back to the caller's status line. Returns true on success.
+async function startCustom(id, { onError } = {}) {
+  if (state.busy) return false;
+  state.busy = true;
+  try {
+    state.session = await api.startCustom(id);
+    stopEverything();
+    showChat();
+    speak(state.session.turns[0]);
+    return true;
+  } catch (err) {
+    if (onError) onError(friendlyError(err));
+    else alert(friendlyError(err));
+    return false;
   } finally {
     state.busy = false;
   }
@@ -434,6 +457,10 @@ function renderSummary(s) {
   const box = $("#summary");
   const lang = state.session.explain_lang;
   const placement = isPlacement(state.session);
+  const custom = customId(state.session);
+  const again = () => (custom
+    ? startCustom(custom) // replays the stored situation: no new LLM call
+    : startSession(state.session.scenario_id, state.session.level));
   const list = (items, render) => el("ul", {}, ...items.map((i) => el("li", { dir: "auto" }, render(i))));
   box.replaceChildren(
     el("h2", { id: "summary-title", text: placement ? "Ton résultat" : "Ton bilan" }),
@@ -457,7 +484,7 @@ function renderSummary(s) {
     el("div", { class: "actions" },
       placement
         ? actionBtn("Voir mon parcours", "primary-btn", () => go("#/"))
-        : actionBtn("Refaire cette situation", "primary-btn", () => startSession(state.session.scenario_id, state.session.level)),
+        : actionBtn("Refaire cette situation", "primary-btn", again),
       actionBtn(placement ? "Choisir une situation" : "Retour à l'accueil", "text-btn", () => go("#/"))),
   );
   box.hidden = false;
@@ -506,6 +533,8 @@ async function boot() {
   renderPickers();
   renderScenarios();
   initDictionary($("#dictionary"), app);
+  initCustomScenarios($("#custom"), app);
+  $("#corrections-btn").addEventListener("click", () => go("#/corrections"));
 
   // An account owns this browser's id but the login expired: ask to log in again.
   window.addEventListener("sp:auth-required", () => {

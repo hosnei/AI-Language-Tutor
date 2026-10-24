@@ -8,8 +8,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.core.clock import as_utc
-from app.db.tables import ReviewCardRow, SessionRow, TurnRow
+from app.db.tables import CorrectionRow, CustomScenarioRow, ReviewCardRow, SessionRow, TurnRow
 from app.domain.models import (
+    MAX_CUSTOM_REVISIONS,
     DictionaryResult,
     ExplainLang,
     FocusItem,
@@ -17,6 +18,7 @@ from app.domain.models import (
     Scenario,
     SessionSummary,
     TargetExam,
+    TextCorrection,
     TutorFeedback,
 )
 
@@ -289,6 +291,89 @@ class CardsOut(BaseModel):
 
 class GradeIn(BaseModel):
     grade: Literal["again", "good", "easy"]
+
+
+# --- Custom scenarios and corrections -----------------------------------------------------
+
+
+class CustomScenarioOut(BaseModel):
+    id: str
+    title: str
+    description: str
+    level: Level
+    explain_lang: ExplainLang
+    base_scenario_id: str | None
+    request: str
+    heard: str | None = None  # what speech recognition understood, for a spoken request
+    revisions_left: int
+    practice_count: int
+    last_practiced_at: datetime | None
+    created_at: datetime
+
+    @classmethod
+    def of(cls, row: CustomScenarioRow, heard: str | None = None) -> CustomScenarioOut:
+        return cls(
+            id=row.id,
+            title=row.title,
+            description=row.description,
+            level=row.level,
+            explain_lang=row.explain_lang,
+            base_scenario_id=row.base_scenario_id,
+            request=row.request,
+            heard=heard,
+            revisions_left=max(0, MAX_CUSTOM_REVISIONS - row.revisions),
+            practice_count=row.practice_count,
+            last_practiced_at=as_utc(row.last_practiced_at) if row.last_practiced_at else None,
+            created_at=as_utc(row.created_at),
+        )
+
+
+class CorrectionOut(BaseModel):
+    id: str
+    input_mode: str
+    text: str
+    result: TextCorrection
+    audio: dict[str, str]  # "corrected" / "improved" -> URL, when the server speaks
+    created_at: datetime
+
+    @classmethod
+    def of(cls, row: CorrectionRow, *, tts_enabled: bool) -> CorrectionOut:
+        result = TextCorrection.model_validate(row.result)
+        audio = {
+            part: f"/api/corrections/{row.id}/audio?part={part}" for part in result.speakable()
+        }
+        return cls(
+            id=row.id,
+            input_mode=row.input_mode,
+            text=row.text,
+            result=result,
+            audio=audio if tts_enabled else {},
+            created_at=as_utc(row.created_at),
+        )
+
+
+class CorrectionListItem(BaseModel):
+    id: str
+    input_mode: str
+    excerpt: str
+    errors: int
+    created_at: datetime
+
+    @classmethod
+    def of(cls, row: CorrectionRow) -> CorrectionListItem:
+        text = " ".join(row.text.split())
+        return cls(
+            id=row.id,
+            input_mode=row.input_mode,
+            excerpt=text if len(text) <= 90 else text[:89] + "…",
+            errors=len((row.result or {}).get("errors") or []),
+            created_at=as_utc(row.created_at),
+        )
+
+
+class CorrectionReviewIn(BaseModel):
+    kind: Literal["error", "expression"]
+    index: int = Field(ge=0, le=50)
 
 
 class WordIn(BaseModel):

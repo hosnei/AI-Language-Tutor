@@ -67,6 +67,33 @@ def test_daily_evaluation_refreshes_the_context(
     assert len(_evaluation_calls(providers)) == 1  # nothing new: no second evaluation
 
 
+def test_corrected_texts_count_for_the_evaluation(
+    instant_client: TestClient, providers: Providers
+) -> None:
+    client = instant_client
+    res = client.post("/api/corrections", data={"text": "Ich habe 24 Jahre alt."})
+    assert res.status_code == 201
+    assert client.get("/api/journey").json()["evaluating"] is True  # corrections alone
+
+    journey = client.get("/api/journey").json()
+    assert journey["evaluation"] is not None and journey["pending_answers"] == 0
+    prompt = _evaluation_calls(providers)[0][-1].content
+    assert "CORRECTED TEXTS OF THIS PERIOD (1 shown)" in prompt
+    assert "correction | - | mode=text] Ich habe 24 Jahre alt." in prompt
+    assert "CORRECTED TEXTS: 1, words: 4" in prompt  # measured in code ("24" is no word)
+
+    client.get("/api/journey")
+    assert len(_evaluation_calls(providers)) == 1  # the period covered the text: no repeat
+
+    # Answers and texts together: both pending, both in one evaluation.
+    answer(client, texts=("Ich wohne in Rabat.",))
+    client.post("/api/corrections", data={"text": "Ich komme von Marokko."})
+    client.get("/api/journey")
+    assert client.get("/api/journey").json()["pending_answers"] == 0
+    prompt = _evaluation_calls(providers)[-1][-1].content
+    assert "Ich wohne in Rabat." in prompt and "Ich komme von Marokko." in prompt
+
+
 def test_tutor_uses_the_learner_context(instant_client: TestClient, providers: Providers) -> None:
     client = instant_client
     client.put("/api/profile", json=PROFILE)

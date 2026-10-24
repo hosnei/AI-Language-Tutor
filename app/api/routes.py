@@ -24,6 +24,8 @@ from sqlalchemy import text
 
 from app.api.deps import (
     get_auth,
+    get_corrections,
+    get_custom_scenarios,
     get_dictionary,
     get_evaluations,
     get_journey,
@@ -33,7 +35,9 @@ from app.api.deps import (
     learner_id,
     parse_uuid,
     rate_limit_auth,
+    rate_limit_corrections,
     rate_limit_dictionary,
+    rate_limit_scenarios,
     rate_limit_turns,
 )
 from app.api.schemas import (
@@ -41,6 +45,10 @@ from app.api.schemas import (
     CardsOut,
     ConfigOut,
     ContextOut,
+    CorrectionListItem,
+    CorrectionOut,
+    CorrectionReviewIn,
+    CustomScenarioOut,
     DictionaryOut,
     GradeIn,
     JourneyOut,
@@ -59,10 +67,19 @@ from app.api.schemas import (
 from app.core.clock import as_utc
 from app.core.errors import AppError
 from app.db.tables import UserRow
-from app.domain.models import EXPLAIN_LANG_NAMES, LEVELS, DictionaryResult, Level, SessionSummary
+from app.domain.models import (
+    EXPLAIN_LANG_NAMES,
+    LEVELS,
+    DictionaryResult,
+    ExplainLang,
+    Level,
+    SessionSummary,
+)
 from app.services.audio import AudioInput
 from app.services.auth import COOKIE_NAME, AuthService
 from app.services.conversation import ConversationService
+from app.services.corrections import CorrectionService
+from app.services.custom_scenarios import CustomScenarioService
 from app.services.dictionary import DictionaryService
 from app.services.evaluation import EvaluationService
 from app.services.journey import JourneyService, profile_dict
@@ -300,7 +317,7 @@ async def list_sessions(
         SessionListItem(
             id=r.id,
             scenario_id=r.scenario_id,
-            scenario_title=catalog.get(r.scenario_id).title,
+            scenario_title=catalog.resolve(r.scenario_id, r.scenario).title,
             level=r.level,
             status=r.status,
             created_at=as_utc(r.created_at),
@@ -412,6 +429,166 @@ async def dictionary_audio(
     return FileResponse(await svc.audio(key, i), media_type="audio/mpeg", headers=AUDIO_CACHE)
 
 
+# --- Custom scenarios (situations described by the learner) -------------------------------
+
+
+@api.post("/custom-scenarios", response_model=CustomScenarioOut, status_code=201)
+async def propose_scenario(
+    request: Request,
+    level: Level = Form(),
+    explain_lang: ExplainLang = Form(default="fr"),
+    description: str | None = Form(default=None, max_length=2000),
+    base_scenario_id: str | None = Form(default=None, max_length=64),
+    audio: UploadFile | None = File(default=None),
+    learner: str = Depends(learner_id),
+    svc: CustomScenarioService = Depends(get_custom_scenarios),
+) -> CustomScenarioOut:
+    if audio is not None and description:
+        raise AppError("Envoie soit une description écrite, soit un enregistrement.")
+    await rate_limit_scenarios(request, learner)
+    row, heard = await svc.propose(
+        learner,
+        description=description,
+        audio=await _read_audio(request, audio) if audio is not None else None,
+        level=level,
+        explain_lang=explain_lang,
+        base_scenario_id=base_scenario_id or None,
+    )
+    return CustomScenarioOut.of(row, heard)
+
+
+@api.get("/custom-scenarios", response_model=list[CustomScenarioOut])
+async def list_custom_scenarios(
+    learner: str = Depends(learner_id),
+    svc: CustomScenarioService = Depends(get_custom_scenarios),
+) -> list[CustomScenarioOut]:
+    return [CustomScenarioOut.of(r) for r in await svc.list(learner)]
+
+
+@api.get("/custom-scenarios/{scenario_id}", response_model=CustomScenarioOut)
+async def get_custom_scenario(
+    scenario_id: str,
+    learner: str = Depends(learner_id),
+    svc: CustomScenarioService = Depends(get_custom_scenarios),
+) -> CustomScenarioOut:
+    return CustomScenarioOut.of(await svc.get(scenario_id, learner))
+
+
+@api.post("/custom-scenarios/{scenario_id}/revise", response_model=CustomScenarioOut)
+async def revise_scenario(
+    scenario_id: str,
+    request: Request,
+    instruction: str | None = Form(default=None, max_length=2000),
+    audio: UploadFile | None = File(default=None),
+    learner: str = Depends(learner_id),
+    svc: CustomScenarioService = Depends(get_custom_scenarios),
+) -> CustomScenarioOut:
+    if (audio is None) == (not instruction):
+        raise AppError("Envoie soit une modification écrite, soit un enregistrement.")
+    await rate_limit_scenarios(request, learner)
+    row, heard = await svc.revise(
+        scenario_id,
+        learner,
+        instruction=instruction,
+        audio=await _read_audio(request, audio) if audio is not None else None,
+    )
+    return CustomScenarioOut.of(row, heard)
+
+
+@api.post("/custom-scenarios/{scenario_id}/start", response_model=SessionOut, status_code=201)
+async def start_custom_scenario(
+    scenario_id: str,
+    request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=64),
+    learner: str = Depends(learner_id),
+    svc: CustomScenarioService = Depends(get_custom_scenarios),
+) -> SessionOut:
+    await rate_limit_scenarios(request, learner)
+    return _session_out(request, await svc.start(scenario_id, learner, idempotency_key))
+
+
+@api.delete("/custom-scenarios/{scenario_id}", status_code=204)
+async def delete_custom_scenario(
+    scenario_id: str,
+    learner: str = Depends(learner_id),
+    svc: CustomScenarioService = Depends(get_custom_scenarios),
+) -> None:
+    await svc.delete(scenario_id, learner)
+
+
+# --- Corrections and notes ----------------------------------------------------------------
+
+
+@api.post("/corrections", response_model=CorrectionOut, status_code=201)
+async def correct_text(
+    request: Request,
+    text: str | None = Form(default=None, max_length=5000),
+    audio: UploadFile | None = File(default=None),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=64),
+    learner: str = Depends(learner_id),
+    svc: CorrectionService = Depends(get_corrections),
+) -> CorrectionOut:
+    if (audio is None) == (not text):
+        raise AppError("Envoie soit un texte écrit, soit un enregistrement.")
+    await rate_limit_corrections(request, learner)
+    row = await svc.correct(
+        learner,
+        text=text,
+        audio=await _read_audio(request, audio) if audio is not None else None,
+        idempotency_key=idempotency_key,
+    )
+    return CorrectionOut.of(row, tts_enabled=request.app.state.providers.tts is not None)
+
+
+@api.get("/corrections", response_model=list[CorrectionListItem])
+async def list_corrections(
+    learner: str = Depends(learner_id),
+    svc: CorrectionService = Depends(get_corrections),
+) -> list[CorrectionListItem]:
+    return [CorrectionListItem.of(r) for r in await svc.list(learner)]
+
+
+@api.get("/corrections/{correction_id}", response_model=CorrectionOut)
+async def get_correction(
+    correction_id: str,
+    request: Request,
+    learner: str = Depends(learner_id),
+    svc: CorrectionService = Depends(get_corrections),
+) -> CorrectionOut:
+    row = await svc.get(correction_id, learner)
+    return CorrectionOut.of(row, tts_enabled=request.app.state.providers.tts is not None)
+
+
+@api.delete("/corrections/{correction_id}", status_code=204)
+async def delete_correction(
+    correction_id: str,
+    learner: str = Depends(learner_id),
+    svc: CorrectionService = Depends(get_corrections),
+) -> None:
+    await svc.delete(correction_id, learner)
+
+
+@api.post("/corrections/{correction_id}/review", response_model=CardOut, status_code=201)
+async def correction_to_review(
+    correction_id: str,
+    body: CorrectionReviewIn,
+    learner: str = Depends(learner_id),
+    svc: CorrectionService = Depends(get_corrections),
+) -> CardOut:
+    return CardOut.of(await svc.to_review(learner, correction_id, body.kind, body.index))
+
+
+@api.get("/corrections/{correction_id}/audio")
+async def correction_audio(
+    correction_id: str,
+    part: Literal["corrected", "improved"] = Query(default="improved"),
+    learner: str = Depends(learner_id),
+    svc: CorrectionService = Depends(get_corrections),
+) -> FileResponse:
+    path = await svc.audio(correction_id, learner, part)
+    return FileResponse(path, media_type="audio/mpeg", headers=AUDIO_CACHE)
+
+
 # --- Review cards -------------------------------------------------------------------------
 
 
@@ -465,5 +642,5 @@ async def delete_card(
 
 
 def _session_out(request: Request, row) -> SessionOut:  # noqa: ANN001
-    scenario = request.app.state.catalog.get(row.scenario_id)
+    scenario = request.app.state.catalog.resolve(row.scenario_id, row.scenario)
     return SessionOut.of(row, scenario, tts_enabled=request.app.state.providers.tts is not None)

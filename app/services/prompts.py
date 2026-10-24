@@ -13,8 +13,10 @@ from app.domain.models import (
 )
 
 PROMPT_VERSION = "2026-10-17.2"
-EVALUATION_PROMPT_VERSION = "eval-2026-10-17.2"
+EVALUATION_PROMPT_VERSION = "eval-2026-10-24.1"
 DICTIONARY_PROMPT_VERSION = "dict-2026-10-17.1"
+CUSTOM_SCENARIO_PROMPT_VERSION = "scen-2026-10-24.1"
+CORRECTION_PROMPT_VERSION = "corr-2026-10-24.1"
 
 CRITERIA_NAMES: dict[str, str] = {
     "task": "réalisation de la tâche",
@@ -281,6 +283,10 @@ RULES
 9. coach_notes: your private memory of this learner for future conversations (goals,
    field, interests and personal facts they shared, how they learn, persistent
    weaknesses). Rewrite the previous notes with what is new; max 120 words.
+10. CORRECTED TEXTS are free texts the learner asked to have corrected (typed or spoken,
+   outside any role-play). Use them as evidence for grammar, vocabulary and coherence;
+   a spoken one also counts for fluency through its speech signals. They are not
+   role-plays: do not use them for task or interview.
 
 Return one JSON object, no markdown:
 {_EVALUATION_SCHEMA}"""
@@ -312,6 +318,22 @@ def answer_line(
     return line
 
 
+def written_line(
+    *, when: str, mode: str, text: str, corrected: str, error_types: list[str], speech: dict | None
+) -> str:
+    """One corrected text for the evaluation, in the same shape as `answer_line`."""
+    return answer_line(
+        when=when,
+        scenario_id="correction",
+        level="-",
+        mode=mode,
+        text=text,
+        corrected=corrected,
+        error_types=error_types,
+        speech=speech,
+    )
+
+
 def evaluation_user_message(
     *,
     profile: list[str],
@@ -322,15 +344,22 @@ def evaluation_user_message(
     answers: list[str],
     omitted: int,
     scenarios: list[str],
+    written: list[str] | None = None,
+    written_omitted: int = 0,
 ) -> str:
     shown = f"{len(answers)} shown" + (f", {omitted} more not shown" if omitted else "")
+    written = written or []
+    texts = f"{len(written)} shown" + (
+        f", {written_omitted} more not shown" if written_omitted else ""
+    )
     sections = [
         ("LEARNER PROFILE", profile),
         ("PREVIOUS EVALUATION", previous or ["none: this is the first evaluation"]),
         ("HISTORY (date: overall level)", history or ["none"]),
         ("MEASURED FACTS (computed over ALL answers of this period)", facts),
         ("SESSION DEBRIEFS OF THIS PERIOD", debriefs or ["none"]),
-        (f"ANSWERS OF THIS PERIOD ({shown})", answers),
+        (f"ANSWERS OF THIS PERIOD ({shown})", answers or ["none"]),
+        (f"CORRECTED TEXTS OF THIS PERIOD ({texts})", written or ["none"]),
         ("SCENARIOS (id: levels, title)", scenarios),
     ]
     return "\n\n".join(f"{title}:\n" + "\n".join(lines) for title, lines in sections)
@@ -374,3 +403,155 @@ Return one JSON object, no markdown:
 
 def dictionary_user_message(query: str) -> str:
     return f"QUERY: {query}"
+
+
+# --- Custom scenarios ---------------------------------------------------------------------
+
+
+def _base_block(base: Scenario | None) -> str:
+    if base is None:
+        return ""
+    return f"""
+BASE SITUATION (the learner wants a personalised version of this exam situation; keep its
+exam format and adapt it to the request):
+- title: {base.title}
+- exam part: {base.exam}
+- tutor role: {base.tutor_role}
+- goal: {base.goal}
+"""
+
+
+def proposal_system_prompt(level: Level, explain_lang: str, base: Scenario | None) -> str:
+    lang = EXPLAIN_LANG_NAMES.get(explain_lang, "French")
+    return f"""TASK: SCENARIO_PROPOSAL
+You help a learner from Morocco (Darija/Arabic, French) who prepares a German speaking
+exam (Goethe, telc or ÖSD, level {level}) and an Ausbildung in Germany. The learner
+describes, in any language, a situation they want to practise as a spoken role-play
+with an AI partner. Turn the request into a short proposal the learner can confirm.
+{_base_block(base)}
+RULES
+1. title: a short German title (max 8 words), like an exam task.
+2. description: 1 to 3 short sentences in {lang}: where the conversation happens, who the
+   learner is, who the AI partner plays, and what the learner must achieve.
+3. Keep it realistic and useful: daily life in Germany, work, Ausbildung, the exam.
+   If the request is vague or off-topic, propose the closest useful practice situation.
+4. A role-play is a conversation between two people: the AI partner always plays the
+   other person, never the learner.
+5. If the learner asks for a change, return the whole updated proposal.
+
+Return one JSON object, no markdown:
+{{"title": "...", "description": "..."}}"""
+
+
+def proposal_user_message(request: str, base: Scenario | None) -> str:
+    if not request and base is not None:
+        return "LEARNER'S REQUEST: (none) Propose a fresh variant of the base situation."
+    return f"LEARNER'S REQUEST: {request}"
+
+
+def proposal_revision_message(instruction: str) -> str:
+    return f"CHANGE REQUEST: {instruction}\nReturn the whole updated proposal as JSON."
+
+
+def spec_system_prompt(
+    level: Level, explain_lang: str, learner: LearnerContext | None, base: Scenario | None
+) -> str:
+    profile = ""
+    if learner is not None:
+        facts = []
+        if learner.ausbildung_field:
+            facts.append(f"wants an Ausbildung as {learner.ausbildung_field}")
+        if learner.interests:
+            facts.append(f"interests: {learner.interests}")
+        if facts:
+            profile = "\nLEARNER: " + "; ".join(facts) + " (use when it fits)\n"
+    return f"""TASK: SCENARIO_SPEC
+You prepare a spoken German role-play for a learner from Morocco who prepares the German
+exam (Goethe, telc or ÖSD) and an Ausbildung in Germany. The learner confirmed the
+situation below. Write the brief that the AI partner will follow during the conversation.
+TARGET LEVEL: {LEVEL_GUIDE[level]}
+{profile}{_base_block(base)}
+RULES
+1. tutor_role (English): who the AI partner plays, in one or two sentences, in the style
+   "A friendly receptionist at a doctor's practice in Munich who ...". The partner plays the
+   other person in the situation, never the learner.
+2. goal (English): what the learner must achieve in the conversation, in one sentence.
+3. address_form: "Sie" (formal: offices, work, strangers, exams) or "du" (friends,
+   flatmates, partner tasks of the exam where du is the norm).
+4. opening (German): the partner's first line. It greets the learner, sets the scene in
+   the situation and ends with one question. Match the target level.
+5. question_ideas (German): 5 to 7 questions or prompts the partner can use later, in a
+   natural order, each matching the target level.
+6. interview: true only if the situation is a job or Ausbildung interview.
+7. Only describe the role and the situation: no rules about corrections or languages.
+
+Return one JSON object, no markdown:
+{{"tutor_role": "...", "goal": "...", "address_form": "Sie", "opening": "...",
+  "question_ideas": ["...", "..."], "interview": false}}"""
+
+
+def spec_user_message(title: str, description: str, request: str) -> str:
+    lines = [f"TITLE: {title}", f"DESCRIPTION: {description}"]
+    if request:
+        lines.append(f"LEARNER'S ORIGINAL REQUEST: {request}")
+    return "\n".join(lines)
+
+
+# --- Corrections --------------------------------------------------------------------------
+
+_CORRECTION_SCHEMA = """{
+  "corrected_text": "the learner's whole text, corrected minimally (keep their ideas)",
+  "has_errors": true,
+  "errors": [{"type": "grammar|word_order|vocabulary|verb|article|case|preposition|register|
+                       spelling|expression",
+              "original": "wrong fragment", "fix": "correct fragment",
+              "explanation": "one short sentence in EXPLAIN_LANG"}],
+  "expressions": [{"original": "correct but unnatural German the learner used",
+                   "better": "what a German speaker would say",
+                   "explanation": "why, one short sentence in EXPLAIN_LANG",
+                   "kind": "literal_translation|unnatural|register|false_friend"}],
+  "improved_version": "the same text as a German speaker would say it, at the learner's level",
+  "overall_comment": "1-2 encouraging, honest sentences in EXPLAIN_LANG",
+  "estimated_level": "A1, A2, B1 or B2",
+  "strengths": ["max 3, in EXPLAIN_LANG"],
+  "tips": ["max 3 concrete things to work on, in EXPLAIN_LANG"],
+  "vocabulary": [{"de": "useful word with article", "meaning": "translation in EXPLAIN_LANG"}]
+}"""
+
+
+def correction_system_prompt(level: Level, explain_lang: str, watch: list[str]) -> str:
+    lang = EXPLAIN_LANG_NAMES.get(explain_lang, "French")
+    known = (
+        "\nKNOWN MISTAKES of this learner (point them out clearly when they appear again):\n"
+        + "\n".join(f"- {w}" for w in watch)
+        + "\n"
+        if watch
+        else ""
+    )
+    return f"""TASK: TEXT_CORRECTION
+You are a German teacher correcting a text by a learner from Morocco (Darija/Arabic,
+French) at about level {level}, who prepares a German exam (Goethe, telc or ÖSD) and an
+Ausbildung in Germany. Give a complete, precise correction the learner can learn from.
+{known}
+RULES
+1. errors: EVERY real mistake (grammar, verb position, conjugation, articles and cases,
+   prepositions, spelling, wrong words, Sie/du register), in the order of the text.
+   Never invent errors. If the text is correct, has_errors=false and errors=[].
+2. If the input came from speech recognition, IGNORE capitalisation and punctuation.
+3. expressions: German that is correct but unnatural, a literal translation from French
+   or Arabic, the wrong register, or a false friend: say what to say instead.
+4. corrected_text fixes only the errors; improved_version also rewrites the unnatural
+   expressions, at the learner's level (do not write above their level).
+5. Explanations: max 1 short sentence each, in {lang}, simple words, with a rule the
+   learner can reuse. Compare with French when it helps.
+6. Parts written in another language than German: give the German version in
+   corrected_text and explain it.
+7. vocabulary: 0 to 6 useful words or phrases (nouns with article) for this text.
+
+Output a single JSON object, no markdown, exactly this shape:
+{_CORRECTION_SCHEMA.replace("EXPLAIN_LANG", lang)}"""
+
+
+def correction_user_message(text: str, input_mode: InputMode) -> str:
+    source = "speech recognition" if input_mode == "voice" else "typed text"
+    return f"(input: {source})\nLEARNER'S TEXT:\n{text}"

@@ -148,7 +148,7 @@ class JourneyService:
             else None,
             history=history,
             pending=pending,
-            pending_total=state.pending,
+            pending_total=state.pending - state.pending_texts,  # this file lists answers
             next_at=state.next_at,
             titles={s.id: s.title for s in self.catalog.list()},
             tz=tz,

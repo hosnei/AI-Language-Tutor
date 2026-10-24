@@ -26,6 +26,8 @@ from app.core.middleware import RequestContextMiddleware
 from app.core.ratelimit import InMemoryTokenBucket
 from app.db.engine import create_engine, create_session_factory, init_db
 from app.db.repositories import (
+    CorrectionRepository,
+    CustomScenarioRepository,
     DictionaryRepository,
     JourneyRepository,
     ProfileRepository,
@@ -37,6 +39,8 @@ from app.domain.scenarios import get_catalog
 from app.providers.factory import Providers, build_providers
 from app.services.auth import AuthService
 from app.services.conversation import ConversationService
+from app.services.corrections import CorrectionService
+from app.services.custom_scenarios import CustomScenarioService
 from app.services.dictionary import DictionaryService
 from app.services.evaluation import EvaluationService
 from app.services.journey import JourneyService
@@ -97,6 +101,8 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
             app.state.rate_limiter = InMemoryTokenBucket(settings.rate_limit_per_minute)
             app.state.dictionary_limiter = InMemoryTokenBucket(settings.dictionary_rate_per_minute)
             app.state.auth_limiter = InMemoryTokenBucket(settings.auth_rate_per_minute)
+            app.state.scenario_limiter = InMemoryTokenBucket(settings.scenario_rate_per_minute)
+            app.state.correction_limiter = InMemoryTokenBucket(settings.correction_rate_per_minute)
             app.state.auth = AuthService(settings=settings, users=UserRepository(sf))
             app.state.profiles = profiles
             app.state.reviews = reviews
@@ -116,14 +122,33 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
                 tts_cache=tts_cache,
                 profiles=profiles,
             )
+            session_repo = SessionRepository(sf)
             app.state.conversation = ConversationService(
                 settings=settings,
-                repo=SessionRepository(sf),
+                repo=session_repo,
                 catalog=catalog,
                 stt=prov.stt,
                 llm=prov.llm,
                 tts_cache=tts_cache,
                 profiles=profiles,
+            )
+            app.state.custom_scenarios = CustomScenarioService(
+                settings=settings,
+                repo=CustomScenarioRepository(sf),
+                sessions=session_repo,
+                catalog=catalog,
+                llm=prov.llm,
+                stt=prov.stt,
+                profiles=profiles,
+            )
+            app.state.corrections = CorrectionService(
+                settings=settings,
+                repo=CorrectionRepository(sf),
+                llm=prov.llm,
+                stt=prov.stt,
+                tts_cache=tts_cache,
+                profiles=profiles,
+                reviews=reviews,
             )
             if prov.demo_mode:
                 logger.warning("No API key found: running in DEMO MODE with a scripted tutor.")
