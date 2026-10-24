@@ -83,6 +83,22 @@ async function retryBusy(call, retries = 2) {
   }
 }
 
+// One idempotency key per action: retries after a network drop never create duplicates
+// (an answer, a correction, a practice session). `makeForm` builds a fresh body each try.
+async function postOnce(path, makeForm, { retries = 2 } = {}) {
+  const key = crypto.randomUUID();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await getJson(path, { method: "POST", form: makeForm(), headers: { "Idempotency-Key": key } });
+    } catch (err) {
+      const retryable = err.code === "network" || err.status >= 500 || err.status === 429;
+      if (!retryable || attempt >= retries || err.code === "provider_error") throw err;
+      const wait = err.retryAfter ? err.retryAfter * 1000 : 600 * 2 ** attempt;
+      await new Promise((r) => setTimeout(r, Math.min(wait, 8000)));
+    }
+  }
+}
+
 export const api = {
   config: () => getJson("/api/config"),
   scenarios: (level) => getJson(`/api/scenarios${level ? `?level=${level}` : ""}`),
@@ -108,30 +124,54 @@ export const api = {
     return retryBusy(() => getJson("/api/dictionary", { method: "POST", form }));
   },
 
+  // Situations described by the learner.
+  proposeScenario({ description, audio, level, explainLang, baseScenarioId }) {
+    const form = new FormData();
+    form.append("level", level);
+    form.append("explain_lang", explainLang);
+    if (baseScenarioId) form.append("base_scenario_id", baseScenarioId);
+    if (audio) form.append("audio", audio, audio.name || "situation.webm");
+    else if (description) form.append("description", description);
+    return retryBusy(() => getJson("/api/custom-scenarios", { method: "POST", form }));
+  },
+  reviseScenario(id, { instruction, audio }) {
+    const form = new FormData();
+    if (audio) form.append("audio", audio, audio.name || "change.webm");
+    else form.append("instruction", instruction);
+    return retryBusy(() => getJson(`/api/custom-scenarios/${id}/revise`, { method: "POST", form }));
+  },
+  customScenarios: () => getJson("/api/custom-scenarios"),
+  deleteCustomScenario: (id) => request(`/api/custom-scenarios/${id}`, { method: "DELETE" }),
+  startCustom: (id) => postOnce(`/api/custom-scenarios/${id}/start`, () => undefined),
+
+  // Corrections and notes.
+  correct({ text, audio }) {
+    return postOnce("/api/corrections", () => {
+      const form = new FormData();
+      if (audio) form.append("audio", audio, audio.name || "text.webm");
+      else form.append("text", text);
+      return form;
+    });
+  },
+  corrections: () => getJson("/api/corrections"),
+  correction: (id) => getJson(`/api/corrections/${id}`),
+  deleteCorrection: (id) => request(`/api/corrections/${id}`, { method: "DELETE" }),
+  correctionToReview: (id, kind, index) =>
+    getJson(`/api/corrections/${id}/review`, { method: "POST", json: { kind, index } }),
+
   reviewDue: () => getJson("/api/review"),
   reviewCards: (kind) => getJson(`/api/review/cards${kind ? `?kind=${kind}` : ""}`),
   grade: (id, grade) => getJson(`/api/review/${id}`, { method: "POST", json: { grade } }),
   saveWord: (body) => getJson("/api/review/words", { method: "POST", json: body }),
   deleteCard: (id) => request(`/api/review/${id}`, { method: "DELETE" }),
 
-  // One idempotency key per answer: retries after a network drop never create duplicates.
-  async sendTurn(sessionId, { text, audio }, { retries = 2 } = {}) {
-    const key = crypto.randomUUID();
-    for (let attempt = 0; ; attempt++) {
+  sendTurn(sessionId, { text, audio }, opts) {
+    return postOnce(`/api/sessions/${sessionId}/turns`, () => {
       const form = new FormData();
       if (audio) form.append("audio", audio, audio.name || "answer.webm");
       else form.append("text", text);
-      try {
-        return await getJson(`/api/sessions/${sessionId}/turns`, {
-          method: "POST", form, headers: { "Idempotency-Key": key },
-        });
-      } catch (err) {
-        const retryable = err.code === "network" || err.status >= 500 || err.status === 429;
-        if (!retryable || attempt >= retries || err.code === "provider_error") throw err;
-        const wait = err.retryAfter ? err.retryAfter * 1000 : 600 * 2 ** attempt;
-        await new Promise((r) => setTimeout(r, Math.min(wait, 8000)));
-      }
-    }
+      return form;
+    }, opts);
   },
 
   // <audio src> cannot send headers, so fetch the MP3 and play it from a blob URL.

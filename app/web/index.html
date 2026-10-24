@@ -47,6 +47,14 @@
         <div id="dict-result" class="dict-result" aria-live="polite"></div>
       </section>
 
+      <section class="card notes-card" aria-labelledby="notes-title">
+        <div class="card-head">
+          <h2 id="notes-title" class="card-title">Corrections et notes</h2>
+          <button id="corrections-btn" class="primary-btn" type="button">Corriger un texte</button>
+        </div>
+        <p class="hint">Écris ou dis un texte en allemand (jusqu'à 150 mots) : toutes les erreurs expliquées, ce qu'il vaut mieux dire et une version améliorée.</p>
+      </section>
+
       <section class="controls" aria-label="Réglages">
         <fieldset class="segmented" id="level-picker">
           <legend>Niveau des situations <span id="level-hint" class="legend-hint"></span></legend>
@@ -56,8 +64,28 @@
         </fieldset>
       </section>
 
+      <!-- The main way to practise: a situation the learner describes -->
+      <section id="custom" class="card custom" aria-labelledby="custom-title">
+        <h2 id="custom-title" class="card-title">Ta situation</h2>
+        <p class="hint custom-hint">Décris la situation que tu veux pratiquer, en français, arabe, anglais ou allemand. Le coach te propose un scénario, tu le valides ou tu le modifies.</p>
+        <p id="custom-base" class="custom-base" hidden></p>
+        <form id="custom-form" class="custom-form" autocomplete="off">
+          <label for="custom-input" class="visually-hidden">Décris ta situation</label>
+          <textarea id="custom-input" dir="auto" rows="3" maxlength="600"></textarea>
+          <div class="actions">
+            <button type="submit" class="primary-btn">Proposer</button>
+            <button type="button" id="custom-mic" class="send-btn dict-mic" aria-pressed="false" aria-label="Décrire à voix haute">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </form>
+        <p id="custom-status" class="status" role="status"></p>
+        <div id="custom-proposal" aria-live="polite"></div>
+        <div id="custom-saved" class="custom-saved" hidden></div>
+      </section>
+
       <section aria-labelledby="scenarios-title">
-        <h2 id="scenarios-title" class="section-title">Choisis une situation</h2>
+        <h2 id="scenarios-title" class="section-title">Ou choisis une situation d'examen</h2>
         <ul id="scenario-list" class="scenario-list"></ul>
       </section>
 

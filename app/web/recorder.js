@@ -92,3 +92,49 @@ export class Recorder {
     this.stream = null;
   }
 }
+
+// A small mic button: tap to record, tap again (or reach the time limit) to send.
+// Hidden when the browser cannot record. Returns { cancel } to stop without sending.
+export function micToggle(button, {
+  onFile,
+  onStatus = () => {},
+  onStart = () => {},
+  isBusy = () => false,
+  listening = "Je t'écoute… Appuie encore pour envoyer.",
+  denied = "Micro refusé. Autorise le micro dans le navigateur, ou écris.",
+} = {}) {
+  if (!Recorder.supported()) {
+    button.hidden = true;
+    return { cancel() {} };
+  }
+  const recorder = new Recorder({
+    onLevel: (lv) => button.style.setProperty("--level", lv.toFixed(2)),
+    onAutoStop: () => toggle(),
+  });
+
+  async function toggle() {
+    if (isBusy()) return;
+    if (!recorder.recording) {
+      onStart();
+      try {
+        await recorder.start();
+        button.setAttribute("aria-pressed", "true");
+        onStatus(listening);
+      } catch {
+        onStatus(denied, true);
+      }
+      return;
+    }
+    button.setAttribute("aria-pressed", "false");
+    const file = await recorder.stop();
+    if (file && file.size > 0) onFile(file);
+  }
+  button.addEventListener("click", toggle);
+
+  return {
+    cancel() {
+      recorder.cancel();
+      button.setAttribute("aria-pressed", "false");
+    },
+  };
+}

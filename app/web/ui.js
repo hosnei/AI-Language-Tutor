@@ -17,6 +17,31 @@ export function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// The app's line icons (same drawings as in index.html), as SVG nodes.
+const ICONS = {
+  mic: [
+    ["rect", { x: "9", y: "3", width: "6", height: "11", rx: "3", fill: "currentColor" }],
+    ["path", { d: "M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" }],
+  ],
+  send: [["path", { d: "M4 12h14M13 6l6 6-6 6" }]],
+};
+
+export function icon(name, size = 20) {
+  const ns = "http://www.w3.org/2000/svg";
+  const make = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+  const root = make("svg", { viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true" });
+  const stroke = {
+    fill: "none", stroke: "currentColor", "stroke-width": "2",
+    "stroke-linecap": "round", "stroke-linejoin": "round",
+  };
+  for (const [tag, attrs] of ICONS[name]) root.append(make(tag, tag === "path" ? { ...stroke, ...attrs } : attrs));
+  return root;
+}
+
 export function tpl(id) {
   return document.getElementById(id).content.firstElementChild.cloneNode(true);
 }
@@ -44,6 +69,21 @@ export function highlight(text, fragments) {
   }
   frag.append(text.slice(pos));
   return frag;
+}
+
+export const ERROR_TYPES = {
+  grammar: "grammaire", word_order: "ordre des mots", vocabulary: "vocabulaire", verb: "verbe",
+  article: "article", case: "cas", preposition: "préposition", register: "Sie / du",
+  spelling: "orthographe", expression: "expression", style: "style",
+};
+
+// One mistake: wrong → right, with its type and explanation underneath.
+export function errorItem({ original, fix, explanation, type }, lang) {
+  const label = ERROR_TYPES[type] ? `${ERROR_TYPES[type]} : ` : "";
+  return el("li", {},
+    el("span", { class: "pair", lang: "de" },
+      el("del", { text: original }), document.createTextNode(" → "), el("mark", { text: fix })),
+    el("span", { class: "explain", dir: "auto", lang, text: `${label}${explanation || ""}` }));
 }
 
 export function friendlyError(err) {

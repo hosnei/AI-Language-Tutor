@@ -9,8 +9,10 @@ learner opens their dashboard, and right after the placement test.
 What the LLM receives: the profile, the previous evaluation and the history, facts
 measured in code over ALL pending answers, the session debriefs, and a sample of
 the answers (bounded so one evaluation stays under the provider's per-minute token
-limit). What it returns (`DailyEvaluation`) is validated, blended with the
-previous levels, stored, and turned into review cards.
+limit). Texts the learner had corrected ("Corrections et notes") are extra evidence:
+they count as pending too, with their own facts and sample. What it returns
+(`DailyEvaluation`) is validated, blended with the previous levels, stored, and turned
+into review cards.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from app.core.errors import ProviderBusyError
 from app.core.locks import KeyedLocks
 from app.core.logging import log_event
 from app.db.repositories import JourneyRepository, ProfileRepository
-from app.db.tables import EvaluationRow, ProfileRow, TurnRow
+from app.db.tables import CorrectionRow, EvaluationRow, ProfileRow, TurnRow
 from app.domain.models import CRITERIA, EXPLAIN_LANG_NAMES, DailyEvaluation
 from app.domain.scenarios import ScenarioCatalog
 from app.providers.base import ChatMessage, ChatModel
@@ -47,10 +49,11 @@ BUSY_MAX_WAIT_S = 60.0
 
 @dataclass(frozen=True)
 class DueState:
-    pending: int
+    pending: int  # role-play answers and corrected texts waiting for evaluation
     last: EvaluationRow | None
     next_at: datetime | None
     due: bool
+    pending_texts: int = 0  # the corrected texts among them
 
 
 def sample_evenly(items: list, k: int) -> list:
@@ -93,10 +96,12 @@ class EvaluationService:
     async def due_state(self, learner_id: str) -> DueState:
         last = await self.journey.latest_evaluation(learner_id)
         since = as_utc(last.period_end) if last else None
-        pending, first_pending = await self.journey.pending_stats(learner_id, since)
-        anchor = (
-            as_utc(last.created_at) if last else (as_utc(first_pending) if first_pending else None)
-        )
+        answers, first_answer = await self.journey.pending_stats(learner_id, since)
+        texts, first_text = await self.journey.pending_corrections(learner_id, since)
+        pending = answers + texts
+        firsts = [as_utc(t) for t in (first_answer, first_text) if t is not None]
+        first_pending = min(firsts) if firsts else None
+        anchor = as_utc(last.created_at) if last else first_pending
         next_at = (
             anchor + timedelta(hours=self.settings.evaluation_interval_hours) if anchor else None
         )
@@ -106,7 +111,7 @@ class EvaluationService:
             and utcnow() >= next_at
             and not self._cooling_down(learner_id)
         )
-        return DueState(pending=pending, last=last, next_at=next_at, due=due)
+        return DueState(pending=pending, last=last, next_at=next_at, due=due, pending_texts=texts)
 
     async def run_if_due(self, learner_id: str) -> EvaluationRow | None:
         async with self._locks.hold(learner_id):
@@ -135,7 +140,10 @@ class EvaluationService:
         done = 0
         for learner_id in candidates:
             try:
-                if await self.journey.answer_times(learner_id, now - ACTIVE_WINDOW):
+                recent = now - ACTIVE_WINDOW
+                speaking = await self.journey.answer_times(learner_id, recent)
+                writing = await self.journey.corrections_since(learner_id, recent, limit=1)
+                if speaking or writing:
                     continue
                 if await self.run_if_due(learner_id) is not None:
                     done += 1
@@ -152,14 +160,15 @@ class EvaluationService:
         try:
             since = as_utc(last.period_end) if last else None
             answers = await self.journey.answers_since(learner_id, since)
-            if not answers:
+            written = await self.journey.corrections_since(learner_id, since)
+            if not answers and not written:
                 return None
             profile = await self.profiles.get(learner_id)
             history = await self.journey.evaluation_history(learner_id, limit=30)
             debriefs = await self.journey.summaries_since(learner_id, since)
             weekly = await self.weekly_minutes(learner_id)
 
-            facts = self._facts(answers, weekly)
+            facts = self._facts(answers, written, weekly)
             target = profile.target_level if profile else "B1"
             lang = profile.explain_lang if profile else "fr"
             messages = [
@@ -176,7 +185,7 @@ class EvaluationService:
                 ),
                 ChatMessage(
                     "user",
-                    self._user_message(profile, last, history, facts, debriefs, answers),
+                    self._user_message(profile, last, history, facts, debriefs, answers, written),
                 ),
             ]
             try:
@@ -191,7 +200,7 @@ class EvaluationService:
                 return None
             self._failed_at.pop(learner_id, None)
 
-            row = self._build_row(learner_id, kind, target, last, answers, facts, judged)
+            row = self._build_row(learner_id, kind, target, last, answers, written, facts, judged)
             await self.journey.add_evaluation(row)
             cards = await self.reviews.sync_from_evaluation(learner_id, judged)
             log_event(
@@ -200,6 +209,7 @@ class EvaluationService:
                 learner=learner_id[:8],
                 kind=kind,
                 answers=len(answers),
+                texts=len(written),
                 theta=row.theta,
                 cards=cards,
             )
@@ -229,13 +239,20 @@ class EvaluationService:
         times = await self.journey.answer_times(learner_id, utcnow() - timedelta(days=14))
         return round(metrics.practice_minutes([(s, as_utc(t)) for s, t in times]) / 2, 1)
 
-    def _facts(self, answers: list[Answer], weekly_minutes: float) -> dict:
+    def _facts(
+        self, answers: list[Answer], written: list[CorrectionRow], weekly_minutes: float
+    ) -> dict:
         texts = [t.learner_text or "" for t, _, _ in answers]
         text = metrics.text_metrics(texts)
         speech = [s for t, _, _ in answers if (s := (t.feedback or {}).get("speech"))]
-        return {
-            "period_start": as_utc(answers[0][0].created_at).isoformat(),
-            "period_end": as_utc(answers[-1][0].created_at).isoformat(),
+        speech += [c.speech for c in written if c.speech]  # spoken texts for correction
+        # The period covers both kinds of evidence: anything older than its end is done.
+        times = sorted(
+            [as_utc(t.created_at) for t, _, _ in answers] + [as_utc(c.created_at) for c in written]
+        )
+        facts = {
+            "period_start": times[0].isoformat(),
+            "period_end": times[-1].isoformat(),
             "scenarios": sorted({sid for _, sid, _ in answers}),
             "text": text,
             "errors": metrics.error_stats([t.feedback or {} for t, _, _ in answers], text["words"]),
@@ -245,6 +262,15 @@ class EvaluationService:
             ),
             "weekly_minutes": weekly_minutes,
         }
+        if written:
+            written_text = metrics.text_metrics([c.text for c in written])
+            facts["written"] = {
+                "text": written_text,
+                "errors": metrics.error_stats(
+                    [{"correction": c.result} for c in written], written_text["words"]
+                ),
+            }
+        return facts
 
     def _user_message(
         self,
@@ -254,8 +280,10 @@ class EvaluationService:
         facts: dict,
         debriefs: list[tuple[str, str, dict]],
         answers: list[Answer],
+        written: list[CorrectionRow],
     ) -> str:
         shown = sample_evenly(answers, self.settings.evaluation_max_answers)
+        texts = sample_evenly(written, max(5, self.settings.evaluation_max_answers // 3))
         return prompts.evaluation_user_message(
             profile=_profile_lines(profile),
             previous=_previous_lines(last),
@@ -276,6 +304,8 @@ class EvaluationService:
                 for s in self.catalog.list()
                 if s.kind == "roleplay"
             ],
+            written=[_written_line(c) for c in texts],
+            written_omitted=len(written) - len(texts),
         )
 
     def _build_row(
@@ -285,17 +315,19 @@ class EvaluationService:
         target: str,
         last: EvaluationRow | None,
         answers: list[Answer],
+        written: list[CorrectionRow],
         facts: dict,
         judged: DailyEvaluation,
     ) -> EvaluationRow:
         previous = (last.criteria if last else None) or {}
+        evidence = len(answers) + len(written)
         criteria: dict[str, dict] = {}
         for name in CRITERIA:
             today = judged.criteria.get(name)
             before = previous.get(name) or {}
             criteria[name] = {
                 "level": progress.blend(
-                    before.get("level"), today.level if today else None, len(answers)
+                    before.get("level"), today.level if today else None, evidence
                 ),
                 "today": today.level if today else None,
                 "comment": (today.comment if today and today.level is not None else "")
@@ -309,9 +341,9 @@ class EvaluationService:
             learner_id=learner_id,
             kind=kind,
             created_at=utcnow(),
-            period_start=as_utc(answers[0][0].created_at),
-            period_end=as_utc(answers[-1][0].created_at),
-            answers_count=len(answers),
+            period_start=datetime.fromisoformat(facts["period_start"]),
+            period_end=datetime.fromisoformat(facts["period_end"]),
+            answers_count=evidence,
             practice_minutes=facts["practice_minutes"],
             cumulative_minutes=round(
                 (last.cumulative_minutes if last else 0.0) + facts["practice_minutes"], 1
@@ -392,6 +424,15 @@ def _fact_lines(facts: dict) -> list[str]:
             "repeated mistakes: "
             + "; ".join(f"{r['wrong']} -> {r['right']} (x{r['count']})" for r in errors["repeated"])
         )
+    if written := facts.get("written"):
+        w_text, w_errors = written["text"], written["errors"]
+        lines.append(
+            f"CORRECTED TEXTS: {w_text['answers']}, words: {w_text['words']}, "
+            f"subordinate clauses per 100 words: {w_text['subordinate_clauses_per_100w']}, "
+            f"connectors per 100 words: {w_text['connectors_per_100w']}, "
+            f"errors: {w_errors['errors']} ({w_errors['errors_per_100w']} per 100 words), "
+            f"by type: {w_errors['by_type']}"
+        )
     if speech.get("voice_answers"):
         lines.append(
             "MEASURED SPEECH SIGNALS: "
@@ -418,4 +459,16 @@ def _answer_line(answer: Answer) -> str:
         corrected=correction.get("corrected", "") if correction.get("has_errors") else "",
         error_types=[str(e.get("type", "")) for e in correction.get("errors") or []],
         speech=fb.get("speech"),
+    )
+
+
+def _written_line(row: CorrectionRow) -> str:
+    result = row.result or {}
+    return prompts.written_line(
+        when=f"{as_utc(row.created_at):%m-%d %H:%M}",
+        mode=row.input_mode,
+        text=row.text,
+        corrected=result.get("corrected_text", "") if result.get("has_errors") else "",
+        error_types=[str(e.get("type", "")) for e in result.get("errors") or []],
+        speech=row.speech,
     )

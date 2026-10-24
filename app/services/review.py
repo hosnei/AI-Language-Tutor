@@ -1,7 +1,8 @@
 """Review cards with spaced repetition (a simplified SM-2).
 
-Cards come from two places: the daily evaluation (rules the learner keeps getting
-wrong, words they were missing) and words the learner saves from the dictionary.
+Cards come from three places: the daily evaluation (rules the learner keeps getting
+wrong, words they were missing), words the learner saves from the dictionary, and
+mistakes the learner saves from a correction.
 A rule that shows up again in a later evaluation is made due immediately: the
 mistake is back, so the card is too.
 """
@@ -114,6 +115,24 @@ class ReviewService:
                 due_at=utcnow(),
             ),
             resurface=False,
+        )
+
+    async def add_rule(
+        self, learner_id: str, *, wrong: str, right: str, rule: str = "", source: str
+    ) -> ReviewCardRow:
+        """A mistake the learner chose to remember: the same mistake saved again is due now."""
+        return await self.repo.upsert(
+            ReviewCardRow(
+                learner_id=learner_id,
+                kind="rule",
+                key=card_key(wrong),
+                front=wrong.strip(),
+                back=right.strip(),
+                example=rule.strip(),
+                source=source,
+                due_at=utcnow(),
+            ),
+            resurface=True,
         )
 
     async def sync_from_evaluation(self, learner_id: str, evaluation: DailyEvaluation) -> int:

@@ -1,7 +1,7 @@
 // Quick dictionary on the home page: type or say a word or phrase, in any language.
 
 import { api } from "./api.js";
-import { Recorder } from "./recorder.js";
+import { micToggle } from "./recorder.js";
 import { $, actionBtn, el, friendlyError, playButton, player } from "./ui.js";
 
 const POS = {
@@ -10,12 +10,10 @@ const POS = {
 };
 const USAGE = { formal: "soutenu", informal: "familier" };
 
-let recorder = null;
+let micControl = null;
 
 export function stopDictionary() {
-  recorder?.cancel();
-  const mic = $("#dict-mic");
-  if (mic) mic.setAttribute("aria-pressed", "false");
+  micControl?.cancel();
 }
 
 export function initDictionary(root, app) {
@@ -57,33 +55,14 @@ export function initDictionary(root, app) {
     if (query) lookup({ query });
   });
 
-  if (!Recorder.supported()) {
-    mic.hidden = true;
-    return;
-  }
-  recorder = new Recorder({
-    onLevel: (lv) => mic.style.setProperty("--level", lv.toFixed(2)),
-    onAutoStop: () => toggle(),
+  micControl = micToggle(mic, {
+    onFile: (audio) => lookup({ audio }),
+    onStatus: setStatus,
+    onStart: () => player.stop(),
+    isBusy: () => busy,
+    listening: "Dis le mot ou la phrase, puis appuie à nouveau.",
+    denied: "Micro refusé. Autorise le micro, ou écris le mot.",
   });
-
-  async function toggle() {
-    if (busy) return;
-    if (!recorder.recording) {
-      player.stop();
-      try {
-        await recorder.start();
-        mic.setAttribute("aria-pressed", "true");
-        setStatus("Dis le mot ou la phrase, puis appuie à nouveau.");
-      } catch {
-        setStatus("Micro refusé. Autorise le micro, ou écris le mot.", true);
-      }
-      return;
-    }
-    mic.setAttribute("aria-pressed", "false");
-    const file = await recorder.stop();
-    if (file && file.size > 0) lookup({ audio: file });
-  }
-  mic.addEventListener("click", toggle);
 }
 
 function render(res, app) {

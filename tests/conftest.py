@@ -23,6 +23,8 @@ def settings(tmp_path) -> Settings:
         rate_limit_per_minute=1000,
         dictionary_rate_per_minute=1000,
         auth_rate_per_minute=1000,
+        scenario_rate_per_minute=1000,
+        correction_rate_per_minute=1000,
         evaluation_check_minutes=0,  # no background loop: tests trigger evaluations themselves
         groq_api_key=None,
     )

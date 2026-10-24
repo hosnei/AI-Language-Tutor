@@ -136,6 +136,124 @@ def _cap(limit: int):  # noqa: ANN202
     return classmethod(cap)
 
 
+def _clip(limit: int):  # noqa: ANN202
+    """Build a `mode="before"` validator that trims and shortens text instead of rejecting it."""
+
+    def clip(cls, value: object) -> object:  # noqa: ANN001
+        return " ".join(value.split())[:limit] if isinstance(value, str) else value
+
+    return classmethod(clip)
+
+
+# --- Custom scenarios (described by the learner) ----------------------------------------
+
+CUSTOM_PREFIX = "custom:"
+CUSTOM_EXAM = "Situation personnalisée"
+MAX_CUSTOM_REVISIONS = 5  # each revision is one LLM call: protect the free-tier quota
+
+
+class ScenarioProposal(BaseModel):
+    """What the learner confirms before practising: a title and a short description."""
+
+    title: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+
+    _clip_title = field_validator("title", mode="before")(_clip(80))
+    _clip_description = field_validator("description", mode="before")(_clip(300))
+
+
+class ScenarioSpec(BaseModel):
+    """The role-play behind a confirmed proposal, generated when it is first practised."""
+
+    tutor_role: str = Field(min_length=1)
+    goal: str = Field(min_length=1)
+    address_form: Literal["Sie", "du"] = "Sie"
+    opening: str = Field(min_length=1)
+    question_ideas: list[str] = Field(min_length=1)
+    interview: bool = False
+
+    _clip_role = field_validator("tutor_role", mode="before")(_clip(400))
+    _clip_goal = field_validator("goal", mode="before")(_clip(400))
+    _clip_opening = field_validator("opening", mode="before")(_clip(300))
+    _cap_ideas = field_validator("question_ideas", mode="before")(_cap(8))
+
+    @field_validator("address_form", mode="before")
+    @classmethod
+    def _address(cls, value: object) -> object:
+        return "du" if str(value or "").strip().lower() == "du" else "Sie"
+
+    @field_validator("question_ideas")
+    @classmethod
+    def _clean_ideas(cls, value: list[str]) -> list[str]:
+        ideas = [" ".join(q.split())[:200] for q in value if q and q.strip()]
+        if not ideas:
+            raise ValueError("at least one question idea")
+        return ideas
+
+    def to_scenario(
+        self, *, scenario_id: str, title: str, description: str, level: Level, explain_lang: str
+    ) -> Scenario:
+        return Scenario(
+            id=scenario_id,
+            title=title,
+            summary={explain_lang: description},
+            exam=CUSTOM_EXAM,
+            levels=[level],
+            address_form=self.address_form,
+            tutor_role=self.tutor_role,
+            goal=self.goal,
+            opening={level: self.opening},
+            question_ideas=self.question_ideas,
+            interview=self.interview,
+        )
+
+
+# --- Text corrections ("Corrections et notes") -------------------------------------------
+
+
+class ExpressionItem(BaseModel):
+    """Correct but unnatural German: what the learner said and what a German would say."""
+
+    original: str = ""
+    better: str = ""
+    explanation: str = ""
+    kind: str = "unnatural"  # literal_translation | unnatural | register | false_friend
+
+
+class TextCorrection(BaseModel):
+    corrected_text: str = ""
+    has_errors: bool = False
+    errors: list[ErrorItem] = Field(default_factory=list)
+    expressions: list[ExpressionItem] = Field(default_factory=list)
+    improved_version: str = ""
+    overall_comment: str = ""
+    estimated_level: str = ""
+    strengths: list[str] = Field(default_factory=list)
+    tips: list[str] = Field(default_factory=list)
+    vocabulary: list[VocabItem] = Field(default_factory=list)
+
+    _cap_errors = field_validator("errors", mode="before")(_cap(30))
+    _cap_expressions = field_validator("expressions", mode="before")(_cap(10))
+    _cap_strengths = field_validator("strengths", mode="before")(_cap(3))
+    _cap_tips = field_validator("tips", mode="before")(_cap(3))
+    _cap_vocab = field_validator("vocabulary", mode="before")(_cap(6))
+
+    @field_validator("errors", mode="after")
+    @classmethod
+    def _drop_empty_errors(cls, value: list[ErrorItem]) -> list[ErrorItem]:
+        return [e for e in value if e.original or e.fix]
+
+    @field_validator("expressions", mode="after")
+    @classmethod
+    def _drop_empty_expressions(cls, value: list[ExpressionItem]) -> list[ExpressionItem]:
+        return [e for e in value if e.original and e.better]
+
+    def speakable(self) -> dict[str, str]:
+        """German texts the audio endpoint may read aloud, by name."""
+        parts = {"corrected": self.corrected_text, "improved": self.improved_version}
+        return {name: text for name, text in parts.items() if text.strip()}
+
+
 # --- Daily evaluation (the learner model's only LLM input) ----------------------------
 
 # Goethe speaking criteria. Pronunciation is judged as "fluency" from Whisper signals.

@@ -85,7 +85,87 @@ class FakeChat:
             return json.dumps(self._evaluation(messages[-1].content), ensure_ascii=False)
         if "TASK: DICTIONARY" in system:
             return json.dumps(self._dictionary(messages[-1].content), ensure_ascii=False)
+        if "TASK: SCENARIO_PROPOSAL" in system:
+            return json.dumps(self._proposal(messages[-1].content), ensure_ascii=False)
+        if "TASK: SCENARIO_SPEC" in system:
+            return json.dumps(self._spec(messages[-1].content), ensure_ascii=False)
+        if "TASK: TEXT_CORRECTION" in system:
+            return json.dumps(self._correction(messages[-1].content), ensure_ascii=False)
         return json.dumps(self._turn(messages, system), ensure_ascii=False)
+
+    @staticmethod
+    def _proposal(user: str) -> dict:
+        if "CHANGE REQUEST:" in user:
+            change = user.split("CHANGE REQUEST:", 1)[1].split("\n", 1)[0].strip()
+            return {
+                "title": "Termin beim Arzt vereinbaren",
+                "description": f"(démo) Situation modifiée : {change}. {DEMO_NOTE}",
+            }
+        request = user.split("LEARNER'S REQUEST:", 1)[-1].strip()
+        return {
+            "title": "Termin beim Arzt",
+            "description": f"(démo) Tu pratiques : {request} {DEMO_NOTE}",
+        }
+
+    @staticmethod
+    def _spec(user: str) -> dict:
+        title = user.split("TITLE:", 1)[-1].split("\n", 1)[0].strip()
+        return {
+            "tutor_role": f"A friendly receptionist (demo partner) for the situation: {title}.",
+            "goal": "The learner explains what they need and agrees on a solution.",
+            "address_form": "Sie",
+            "opening": "Guten Tag! Was kann ich für Sie tun?",
+            "question_ideas": [
+                "Wie ist Ihr Name, bitte?",
+                "Wann haben Sie Zeit?",
+                "Haben Sie noch eine Frage?",
+            ],
+            "interview": False,
+        }
+
+    def _correction(self, user: str) -> dict:
+        text = user.split("LEARNER'S TEXT:", 1)[-1].strip()
+        corrected, errors = self._apply_rules(text)
+        return {
+            "corrected_text": corrected if errors else text,
+            "has_errors": bool(errors),
+            "errors": errors,
+            "expressions": [
+                {
+                    "original": "Ich mache eine Pause",
+                    "better": "Ich mache kurz Pause",
+                    "explanation": "(démo) Plus naturel à l'oral.",
+                    "kind": "unnatural",
+                }
+            ],
+            "improved_version": corrected or text,
+            "overall_comment": f"Bon texte ! {DEMO_NOTE}",
+            "estimated_level": "A2",
+            "strengths": ["Phrases courtes et claires."],
+            "tips": ["Révise « sein » pour l'âge."],
+            "vocabulary": [{"de": "die Ausbildung", "meaning": "la formation professionnelle"}],
+        }
+
+    @staticmethod
+    def _apply_rules(text: str) -> tuple[str, list[dict]]:
+        """Correct the classic mistakes of `_RULES` found in `text`."""
+        corrected, errors = text, []
+        for pattern, repl, kind, explanation in _RULES:
+            match = pattern.search(corrected)
+            if match:
+                fixed = pattern.sub(repl, match.group(0))
+                errors.append(
+                    {
+                        "type": kind,
+                        "original": match.group(0),
+                        "fix": fixed,
+                        "explanation": explanation,
+                    }
+                )
+                corrected = corrected.replace(match.group(0), fixed)
+        if corrected:
+            corrected = corrected[0].upper() + corrected[1:]
+        return corrected, errors
 
     @staticmethod
     def _evaluation(user: str) -> dict:
@@ -153,22 +233,7 @@ class FakeChat:
         asked = sum(1 for m in messages if m.role == "user")
         question = questions[asked % len(questions)] if questions else "Und was machen Sie gern?"
 
-        corrected, errors = learner, []
-        for pattern, repl, kind, explanation in _RULES:
-            match = pattern.search(corrected)
-            if match:
-                fixed = pattern.sub(repl, match.group(0))
-                errors.append(
-                    {
-                        "type": kind,
-                        "original": match.group(0),
-                        "fix": fixed,
-                        "explanation": explanation,
-                    }
-                )
-                corrected = corrected.replace(match.group(0), fixed)
-        if corrected:
-            corrected = corrected[0].upper() + corrected[1:]
+        corrected, errors = self._apply_rules(learner)
 
         return {
             "reply": f"Danke! {question}",
